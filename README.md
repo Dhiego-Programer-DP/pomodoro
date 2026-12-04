@@ -20,7 +20,7 @@ Pomodoro para Windows, leve (Tauri) e 100% offline. Criado por Dhiego.
 - Barra de tempo, volume com curva natural, mudo, teclas de mídia do teclado
 - A fila e a posição da música são salvas: ao reabrir, continua de onde parou
 
-## Fase 3 (atual) — música ligada ao timer
+## Fase 3 — música ligada ao timer
 - Fim do foco: a música baixa o volume aos poucos (2 s) e pausa, guardando o segundo exato
 - Início do próximo foco: volta dali, subindo o volume aos poucos
 - "Na pausa": silêncio, tocar a fila da pausa ou continuar a mesma música
@@ -28,8 +28,16 @@ Pomodoro para Windows, leve (Tauri) e 100% offline. Criado por Dhiego.
 - Só uma toca por vez; o alarme não briga com a música
 - Ação manual vence a automação: se você pausar ou der play, o timer respeita
 
+## Fase 4 (atual) — janela mini
+- Botão "Mini" no topo ou Ctrl+M: janela pequena, sem bordas, sempre por cima de tudo
+- Timer, barra de progresso, música atual, iniciar/pausar, pular, tocar/pausar música e próxima
+- Arrasta por qualquer parte livre, redimensiona pelas bordas, lembra posição e tamanho
+- Se o monitor onde ela estava sumir, volta para o canto inferior direito
+- Opacidade do fundo ajustável; texto continua nítido
+- A mini não tem timer próprio: mostra o estado da principal, então as duas nunca discordam
+
 ## Próximas fases
-4. Integração música ↔ timer · 4. Janela mini · 5. Relatórios · 6. Ajustes finais
+5. Integração música ↔ timer · 4. Janela mini · 5. Relatórios · 6. Ajustes finais
 
 ## Como compilar
 O GitHub Actions compila sozinho a cada push na branch `main`
@@ -49,6 +57,7 @@ src/                 interface (HTML/CSS/JS, sem dependências externas)
   js/link.js         regras timer ↔ música (puras)
   js/vlist.js        lista virtualizada com arrastar
   js/music.js        tela de música e barra do player
+  js/mini.js         janela mini (só exibe e manda comandos)
   js/main.js         liga tudo à tela
 src-tauri/           núcleo nativo (Rust)
   src/lib.rs         comandos: banco, agendador de fim de ciclo, sons

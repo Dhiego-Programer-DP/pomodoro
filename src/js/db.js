@@ -24,6 +24,9 @@ export const DEFAULT_SETTINGS = {
   musicVolume: 0.7,
   mediaKeys: true,
   breakMusic: 'silence', // silence | playlist | continue
+  miniOpacity: 0.95,
+  miniMinimizeMain: true,
+  miniGeom: {},
 };
 
 export async function loadSettings() {

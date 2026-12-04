@@ -209,3 +209,6 @@ input[type="range"] { accent-color: var(--mode); }
 .pb-badge[data-queue="break"] { background: rgba(29, 158, 117, 0.14); color: #1d9e75; }
 .select-row { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px; }
 .select-row select { flex: 1; }
+
+.mini-btn { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; border: 1px solid var(--border-2) !important; }
+.mini-btn svg { width: 16px; height: 16px; }

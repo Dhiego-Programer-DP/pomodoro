@@ -1,0 +1,69 @@
+:root {
+  --text: #1f1e1c;
+  --text-2: #6b6a66;
+  --hover: rgba(0, 0, 0, 0.07);
+  --bg-rgb: 255, 255, 255;
+  --mode: #e24b4a;
+  --mode-soft: rgba(226, 75, 74, 0.14);
+  --alpha: 0.95; /* transparência ajustável nas Configurações */
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --text: #ecebe7; --text-2: #9b9a95; --hover: rgba(255, 255, 255, 0.09); --bg-rgb: 31, 31, 30; }
+}
+body[data-mode="short"] { --mode: #1d9e75; --mode-soft: rgba(29, 158, 117, 0.16); }
+body[data-mode="long"]  { --mode: #378add; --mode-soft: rgba(55, 138, 221, 0.16); }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; cursor: default; }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* Só o fundo fica transparente; texto e botões continuam nítidos */
+.card {
+  height: 100%;
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 0 12px 10px;
+  background: rgba(var(--bg-rgb), var(--alpha));
+  border: 1px solid rgba(128, 128, 128, 0.28);
+  border-radius: 12px;
+  color: var(--text);
+  overflow: hidden;
+}
+.progress { height: 3px; margin: 0 -12px 4px; background: var(--hover); }
+.bar { height: 100%; width: 0; background: var(--mode); transition: width .3s linear; }
+
+.row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.time { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--mode); letter-spacing: -0.5px; line-height: 1; }
+.info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.label { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track { display: flex; align-items: center; gap: 4px; font-size: 12px; min-width: 0; }
+.track svg { width: 12px; height: 12px; flex-shrink: 0; color: var(--text-2); }
+.track span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-actions { display: flex; align-self: flex-start; margin-top: 4px; opacity: 0.5; transition: opacity .15s; }
+.card:hover .top-actions { opacity: 1; }
+
+.controls { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.group { display: flex; align-items: center; gap: 2px; }
+
+.ib { display: inline-flex; align-items: center; justify-content: center; background: none; border: none; padding: 6px; border-radius: 8px; cursor: pointer; color: var(--text-2); }
+.ib:hover { background: var(--hover); color: var(--text); }
+.ib svg { width: 16px; height: 16px; }
+.ib.small { padding: 4px; }
+.ib.small svg { width: 13px; height: 13px; }
+.pill { display: inline-flex; align-items: center; gap: 5px; border: none; border-radius: 8px; padding: 5px 12px; cursor: pointer; font-size: 13px; font-weight: 600; }
+.pill svg { width: 13px; height: 13px; }
+.pill.main { background: var(--mode); color: #fff; }
+.pill.main:hover { filter: brightness(1.08); }
+.pill.alarm { background: var(--mode-soft); color: var(--mode); animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.6; } }
+
+/* Janela bem baixinha: esconde a linha da música */
+@media (max-height: 100px) {
+  .track { display: none; }
+  .time { font-size: 26px; }
+}
+/* Janela estreita: esconde os controles de música */
+@media (max-width: 280px) {
+  .music { display: none; }
+}

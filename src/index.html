@@ -27,12 +27,14 @@
     <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
     <symbol id="i-playlist-next" viewBox="0 0 24 24"><path d="M4 6h11M4 12h8M4 18h6M15 13l5 3.5-5 3.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pip" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor"/></symbol>
     <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
   </svg>
 
   <header class="topbar">
     <div class="brand"><img src="icon.png" alt="" width="20" height="20" /> Pomodoro</div>
     <nav>
+      <button id="btn-mini" class="nav-btn mini-btn" title="Janela mini, sempre por cima (Ctrl+M)"><svg><use href="#i-pip"/></svg>Mini</button>
       <button class="nav-btn active" data-view="timer">Timer</button>
       <button class="nav-btn" data-view="music">Música</button>
       <button class="nav-btn" data-view="settings">Configurações</button>
@@ -187,6 +189,13 @@
         </select>
       </label>
       <p class="muted small">No fim do foco, a música baixa o volume aos poucos e pausa, guardando o segundo exato. Quando você inicia o próximo foco, ela volta dali. Se você der play ou pausar a música por conta própria, o timer respeita a sua escolha. A fila da pausa é montada na aba Música.</p>
+    </section>
+
+    <section class="card">
+      <h2>Janela mini</h2>
+      <label class="check"><input type="checkbox" data-setting="miniMinimizeMain" /> Minimizar a janela principal ao abrir a mini</label>
+      <label class="range">Opacidade do fundo <input type="range" min="0.5" max="1" step="0.05" data-setting="miniOpacity" /></label>
+      <p class="muted small">Abra pelo botão "Mini" no topo ou com Ctrl+M. Arraste por qualquer parte livre e redimensione pelas bordas. Ela lembra onde você a deixou.</p>
     </section>
 
     <section class="card">

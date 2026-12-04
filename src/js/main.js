@@ -3,7 +3,7 @@ import { TimerEngine, MODE_LABEL } from './engine.js';
 import { loadSettings, saveSetting, recordSession, todayStats } from './db.js';
 import * as sounds from './sounds.js';
 import * as tasks from './tasks.js';
-import { initMusic, applyMediaKeys, link, onSettingsChanged } from './music.js';
+import { initMusic, applyMediaKeys, link, onSettingsChanged, onMusicChange, nowPlaying, musicCmd } from './music.js';
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -48,6 +48,76 @@ async function init() {
   await refreshStats();
   render();
   await initMusic(settings);
+  await initMini();
+}
+
+// =====================================================================
+// Janela mini (fase 4) — a principal é a única fonte da verdade
+// =====================================================================
+let miniOpen = false;
+let lastMiniJson = '';
+
+function miniState() {
+  const np = nowPlaying();
+  const label = engine.mode === 'focus'
+    ? `Foco · ciclo ${engine.cyclePosition()}/${settings.longEvery}`
+    : MODE_LABEL[engine.mode];
+  return {
+    mode: engine.mode,
+    status: engine.status,
+    endAt: engine.endAt,
+    remainingMs: engine.remaining(),
+    totalMs: engine.durationMs(engine.mode),
+    label,
+    track: np.track,
+    musicPlaying: np.playing,
+    alarm: !$('#alarm-banner').hidden,
+    opacity: settings.miniOpacity,
+  };
+}
+
+// Só envia quando algo muda (o relógio a mini calcula sozinha pelo endAt)
+function pushMini(force = false) {
+  if (!miniOpen) return;
+  const st = miniState();
+  const key = JSON.stringify({ ...st, remainingMs: st.status === 'running' ? 0 : st.remainingMs });
+  if (!force && key === lastMiniJson) return;
+  lastMiniJson = key;
+  window.__TAURI__.event.emitTo('mini', 'mini-state', st);
+}
+
+async function openMini() {
+  miniOpen = true;
+  lastMiniJson = '';
+  try {
+    await invoke('open_mini', { geom: settings.miniGeom || {}, minimizeMain: !!settings.miniMinimizeMain });
+  } catch (e) {
+    miniOpen = false;
+    console.error(e);
+  }
+}
+
+let geomTimer;
+async function initMini() {
+  $('#btn-mini').addEventListener('click', openMini);
+  onMusicChange(() => pushMini());
+
+  await listen('mini-cmd', (e) => {
+    const { cmd } = e.payload;
+    if (cmd === 'hello') { miniOpen = true; pushMini(true); return; }
+    if (cmd === 'toggleTimer') toggle();
+    else if (cmd === 'skip') skip();
+    else if (cmd === 'stopAlarm') { sounds.stopAlarm(); hideAlarmBanner(); }
+    else if (cmd === 'musicToggle') musicCmd('toggle');
+    else if (cmd === 'musicNext') musicCmd('next');
+    pushMini(true);
+  });
+  await listen('mini-closed', () => { miniOpen = false; });
+  await listen('mini-geometry', (e) => {
+    settings.miniGeom = e.payload;
+    clearTimeout(geomTimer);
+    geomTimer = setTimeout(() => saveSetting('miniGeom', settings.miniGeom), 500);
+  });
 }
 
 // =====================================================================
@@ -207,6 +277,7 @@ function render() {
   });
 
   document.title = engine.status === 'idle' ? 'Pomodoro' : `${time} · ${MODE_LABEL[engine.mode]}`;
+  pushMini();
 }
 
 // =====================================================================
@@ -219,9 +290,9 @@ function bindTimerUI() {
   document.querySelectorAll('.mode-tab').forEach((t) => t.addEventListener('click', () => setMode(t.dataset.mode)));
   $('#alarm-stop').addEventListener('click', () => { sounds.stopAlarm(); hideAlarmBanner(); });
 
-  document.querySelectorAll('.nav-btn').forEach((b) =>
+  document.querySelectorAll('.nav-btn[data-view]').forEach((b) =>
     b.addEventListener('click', () => {
-      document.querySelectorAll('.nav-btn').forEach((x) => x.classList.toggle('active', x === b));
+      document.querySelectorAll('.nav-btn[data-view]').forEach((x) => x.classList.toggle('active', x === b));
       for (const v of ['timer', 'music', 'settings']) $(`#view-${v}`).hidden = b.dataset.view !== v;
     }),
   );
@@ -230,6 +301,7 @@ function bindTimerUI() {
 function bindKeyboard() {
   document.addEventListener('keydown', (e) => {
     const tag = e.target.tagName;
+    if (e.ctrlKey && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); openMini(); return; }
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.code === 'Space') { e.preventDefault(); toggle(); }
@@ -241,9 +313,11 @@ function bindKeyboard() {
 function showAlarmBanner(text) {
   $('#alarm-text').textContent = text;
   $('#alarm-banner').hidden = false;
+  pushMini();
 }
 function hideAlarmBanner() {
   $('#alarm-banner').hidden = true;
+  pushMini();
 }
 
 // =====================================================================
@@ -408,6 +482,7 @@ function bindSettingsUI() {
       if (key.startsWith('tick')) scheduleIfRunning();
       if (key === 'mediaKeys') applyMediaKeys();
       if (key === 'breakMusic') onSettingsChanged();
+      if (key.startsWith('mini')) pushMini(true);
       render();
     });
   });

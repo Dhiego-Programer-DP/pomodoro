@@ -102,6 +102,27 @@ function setView(name) {
   renderPlayer();
 }
 
+// ---- usado pela janela mini (fase 4) ----
+let musicListener = () => {};
+export function onMusicChange(fn) { musicListener = fn; }
+
+export function nowPlaying() {
+  const p = activeP();
+  const t = p?.currentTrack;
+  return {
+    track: t ? (t.artist ? `${t.title} — ${t.artist}` : t.title) : null,
+    playing: !!p?.isPlaying,
+  };
+}
+
+export function musicCmd(cmd) {
+  const p = activeP();
+  if (!p) return;
+  link.manual(p);
+  if (cmd === 'toggle') p.toggle();
+  else if (cmd === 'next') p.next();
+}
+
 export function onSettingsChanged() {
   setView(viewName);
 }
@@ -273,6 +294,7 @@ function renderQueueRow(i) {
 let lastCoverFor = null;
 function renderPlayer() {
   if (!queueList) return;
+  musicListener();
   const player = activeP();
   const t = player.currentTrack;
   $('#pb-queue').textContent = QUEUE_LABEL[activeName];

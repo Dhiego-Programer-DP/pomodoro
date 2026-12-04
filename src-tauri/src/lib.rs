@@ -15,7 +15,7 @@ use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
-use tauri::{Emitter, Manager, State};
+use tauri::{Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutState};
 
 pub struct AppState {
@@ -207,6 +207,111 @@ fn set_media_keys(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
     Ok(())
 }
 
+// ---------------------------------------------------------------- janela mini
+
+#[derive(serde::Deserialize)]
+struct MiniGeom {
+    x: Option<f64>,
+    y: Option<f64>,
+    w: Option<f64>,
+    h: Option<f64>,
+}
+
+/// A posição salva ainda cabe em algum monitor? (monitor desconectado,
+/// resolução trocada…). Se não, a janela volta ao canto padrão.
+fn position_visible(app: &tauri::AppHandle, x: f64, y: f64) -> bool {
+    app.available_monitors()
+        .map(|ms| {
+            ms.iter().any(|m| {
+                let s = m.scale_factor();
+                let (px, py) = (m.position().x as f64 / s, m.position().y as f64 / s);
+                let (w, h) = (m.size().width as f64 / s, m.size().height as f64 / s);
+                x >= px - 50.0 && x < px + w - 60.0 && y >= py - 10.0 && y < py + h - 40.0
+            })
+        })
+        .unwrap_or(false)
+}
+
+/// Abre a janela mini: sem bordas, sempre por cima das outras.
+/// Ela não guarda estado nenhum: só mostra o que a janela principal manda
+/// e devolve os cliques. Assim as duas nunca discordam.
+#[tauri::command]
+fn open_mini(app: tauri::AppHandle, geom: MiniGeom, minimize_main: bool) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window("mini") {
+        let _ = win.show();
+        let _ = win.set_focus();
+    } else {
+        let (w, h) = (geom.w.unwrap_or(340.0).max(240.0), geom.h.unwrap_or(116.0).max(84.0));
+        let mut b = WebviewWindowBuilder::new(&app, "mini", WebviewUrl::App("mini.html".into()))
+            .title("Pomodoro — mini")
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .resizable(true)
+            .inner_size(w, h)
+            .min_inner_size(240.0, 84.0);
+        match (geom.x, geom.y) {
+            (Some(x), Some(y)) if position_visible(&app, x, y) => b = b.position(x, y),
+            _ => {
+                // canto inferior direito do monitor principal, acima da barra de tarefas
+                if let Ok(Some(m)) = app.primary_monitor() {
+                    let s = m.scale_factor();
+                    let mw = m.size().width as f64 / s;
+                    let mh = m.size().height as f64 / s;
+                    b = b.position(mw - w - 24.0, mh - h - 72.0);
+                }
+            }
+        }
+        let win = b.build().map_err(|e| e.to_string())?;
+        let handle = app.clone();
+        let w2 = win.clone();
+        win.on_window_event(move |e| match e {
+            WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
+                let s = w2.scale_factor().unwrap_or(1.0);
+                if let (Ok(p), Ok(sz)) = (w2.outer_position(), w2.inner_size()) {
+                    let _ = handle.emit_to(
+                        "main",
+                        "mini-geometry",
+                        serde_json::json!({
+                            "x": p.x as f64 / s, "y": p.y as f64 / s,
+                            "w": sz.width as f64 / s, "h": sz.height as f64 / s
+                        }),
+                    );
+                }
+            }
+            WindowEvent::Destroyed => {
+                let _ = handle.emit_to("main", "mini-closed", ());
+            }
+            _ => {}
+        });
+    }
+    if minimize_main {
+        if let Some(main) = app.get_webview_window("main") {
+            let _ = main.minimize();
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn close_mini(app: tauri::AppHandle) {
+    if let Some(win) = app.get_webview_window("mini") {
+        let _ = win.close();
+    }
+}
+
+/// Traz a janela principal de volta (botão "expandir" da mini).
+#[tauri::command]
+fn show_main(app: tauri::AppHandle) {
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.unminimize();
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
+}
+
 fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
@@ -263,7 +368,10 @@ pub fn run() {
             get_cover,
             save_queue,
             load_queue,
-            set_media_keys
+            set_media_keys,
+            open_mini,
+            close_mini,
+            show_main
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Pomodoro");

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Pomodoro — mini</title>
+  <link rel="stylesheet" href="css/mini.css" />
+</head>
+<body data-mode="focus">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></symbol>
+    <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 4v16l11-8zM18 4v16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5v14l11-7zM18 5v14" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <!-- A janela inteira serve para arrastar; os botões continuam clicáveis -->
+  <div id="card" class="card" data-tauri-drag-region>
+    <div class="progress" data-tauri-drag-region><div id="bar" class="bar"></div></div>
+
+    <div class="row" data-tauri-drag-region>
+      <div id="time" class="time" data-tauri-drag-region>25:00</div>
+      <div class="info" data-tauri-drag-region>
+        <div id="label" class="label" data-tauri-drag-region>Foco · ciclo 1/4</div>
+        <div id="track" class="track" data-tauri-drag-region>
+          <svg data-tauri-drag-region><use href="#i-music"/></svg><span id="track-title" data-tauri-drag-region>Nada tocando</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btn-expand" class="ib small" title="Abrir janela principal" aria-label="Abrir janela principal"><svg><use href="#i-expand"/></svg></button>
+        <button id="btn-close" class="ib small" title="Fechar janela mini" aria-label="Fechar janela mini"><svg><use href="#i-x"/></svg></button>
+      </div>
+    </div>
+
+    <div class="controls" data-tauri-drag-region>
+      <button id="btn-alarm" class="pill alarm" hidden><svg><use href="#i-bell"/></svg>Parar alarme</button>
+      <div class="group" data-tauri-drag-region>
+        <button id="btn-timer" class="pill main" title="Iniciar/pausar timer"><svg id="ico-timer"><use href="#i-play"/></svg><span id="lbl-timer">Iniciar</span></button>
+        <button id="btn-skip" class="ib" title="Pular para o próximo ciclo" aria-label="Pular ciclo"><svg><use href="#i-skip"/></svg></button>
+      </div>
+      <div class="group music" data-tauri-drag-region>
+        <button id="btn-music" class="ib" title="Tocar/pausar música" aria-label="Tocar ou pausar música"><svg id="ico-music"><use href="#i-play"/></svg></button>
+        <button id="btn-next" class="ib" title="Próxima música" aria-label="Próxima música"><svg><use href="#i-next"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/mini.js"></script>
+</body>
+</html>
