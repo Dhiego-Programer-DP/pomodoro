@@ -1,0 +1,40 @@
+name: Compilar para Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Instalar Tauri CLI
+        run: npm install
+
+      - name: Compilar
+        run: npx tauri build
+
+      - name: Publicar instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pomodoro-instalador
+          path: src-tauri/target/release/bundle/nsis/*.exe
+
+      - name: Publicar versão portátil
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pomodoro-portatil
+          path: src-tauri/target/release/*.exe

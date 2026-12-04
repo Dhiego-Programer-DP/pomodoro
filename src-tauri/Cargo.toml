@@ -1,0 +1,29 @@
+[package]
+name = "pomodoro"
+version = "0.1.0"
+description = "Pomodoro com player de música — Dhiego"
+authors = ["Dhiego"]
+edition = "2021"
+
+[lib]
+name = "pomodoro_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+[profile.release]
+# Binário menor e mais leve
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

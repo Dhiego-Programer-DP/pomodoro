@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pomodoro</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body data-mode="focus">
+  <!-- Ícones reutilizáveis (embutidos: nada vem da internet) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 4v16l11-8zM18 4v16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand"><img src="icon.png" alt="" width="20" height="20" /> Pomodoro</div>
+    <nav>
+      <button class="nav-btn active" data-view="timer">Timer</button>
+      <button class="nav-btn" data-view="settings">Configurações</button>
+    </nav>
+  </header>
+
+  <div id="alarm-banner" class="alarm-banner" hidden>
+    <span id="alarm-text">Ciclo concluído</span>
+    <button id="alarm-stop" class="btn">Parar alarme</button>
+  </div>
+
+  <!-- ===================== TIMER ===================== -->
+  <main id="view-timer" class="view">
+    <section class="timer-panel">
+      <div class="mode-tabs" role="tablist">
+        <button class="mode-tab" data-mode="focus">Foco</button>
+        <button class="mode-tab" data-mode="short">Pausa curta</button>
+        <button class="mode-tab" data-mode="long">Pausa longa</button>
+      </div>
+
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 260 260" aria-hidden="true">
+          <circle class="ring-bg" cx="130" cy="130" r="115" />
+          <circle id="ring-fg" class="ring-fg" cx="130" cy="130" r="115" transform="rotate(-90 130 130)" />
+        </svg>
+        <div class="ring-center">
+          <div id="time" class="time">25:00</div>
+          <div id="cycle-label" class="cycle-label">ciclo 1 de 4</div>
+        </div>
+      </div>
+
+      <div id="dots" class="dots"></div>
+      <p class="focusing">Focando em: <span id="active-task">nenhuma tarefa</span></p>
+
+      <div class="controls">
+        <button id="btn-reset" class="btn icon" title="Reiniciar (R)" aria-label="Reiniciar"><svg><use href="#i-reset"/></svg></button>
+        <button id="btn-main" class="btn primary big" title="Iniciar/pausar (Espaço)">
+          <svg id="ico-main"><use href="#i-play"/></svg><span id="lbl-main">Iniciar</span>
+        </button>
+        <button id="btn-skip" class="btn icon" title="Pular (S)" aria-label="Pular"><svg><use href="#i-skip"/></svg></button>
+      </div>
+      <p class="hint">Espaço: iniciar/pausar · R: reiniciar · S: pular</p>
+    </section>
+
+    <aside class="side-panel">
+      <div class="card">
+        <h2>Tarefas de hoje</h2>
+        <ul id="task-list" class="task-list"></ul>
+        <form id="task-form" class="task-form">
+          <input id="task-title" type="text" placeholder="Nova tarefa" maxlength="120" autocomplete="off" />
+          <input id="task-est" type="number" min="1" max="20" value="1" title="Pomodoros estimados" />
+          <button class="btn" type="submit">Adicionar</button>
+        </form>
+        <p class="muted small">Clique numa tarefa para focar nela.</p>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><span class="stat-label">Pomodoros hoje</span><span id="stat-pomos" class="stat-value">0</span></div>
+        <div class="stat"><span class="stat-label">Tempo focado</span><span id="stat-time" class="stat-value">0min</span></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ===================== CONFIGURAÇÕES ===================== -->
+  <main id="view-settings" class="view settings" hidden>
+    <section class="card">
+      <h2>Tempos (minutos)</h2>
+      <div class="grid4">
+        <label>Foco <input type="number" min="1" max="180" data-setting="focusMin" /></label>
+        <label>Pausa curta <input type="number" min="1" max="60" data-setting="shortMin" /></label>
+        <label>Pausa longa <input type="number" min="1" max="120" data-setting="longMin" /></label>
+        <label>Pausa longa a cada <input type="number" min="2" max="12" data-setting="longEvery" /></label>
+      </div>
+      <label class="check"><input type="checkbox" data-setting="autoStartBreaks" /> Iniciar pausas automaticamente</label>
+      <label class="check"><input type="checkbox" data-setting="autoStartFocus" /> Iniciar o próximo foco automaticamente</label>
+      <label class="check"><input type="checkbox" data-setting="notifications" /> Mostrar notificação do Windows ao fim de cada ciclo</label>
+    </section>
+
+    <section class="card">
+      <h2>Alarmes</h2>
+      <div class="sound-row">
+        <span>Fim do foco</span>
+        <select data-setting="alarmFocusSound" class="sound-select"></select>
+        <button class="btn icon preview" data-preview="alarmFocusSound" aria-label="Ouvir"><svg><use href="#i-volume"/></svg></button>
+      </div>
+      <div class="sound-row">
+        <span>Fim da pausa</span>
+        <select data-setting="alarmBreakSound" class="sound-select"></select>
+        <button class="btn icon preview" data-preview="alarmBreakSound" aria-label="Ouvir"><svg><use href="#i-volume"/></svg></button>
+      </div>
+      <label class="range">Volume dos alarmes <input type="range" min="0" max="1" step="0.05" data-setting="alarmVolume" /></label>
+      <label class="check"><input type="checkbox" data-setting="alarmRepeat" /> Repetir o alarme até eu clicar em "Parar alarme"</label>
+    </section>
+
+    <section class="card">
+      <h2>Tique-taque</h2>
+      <label class="check"><input type="checkbox" data-setting="tickEnabled" /> Tocar tique-taque durante o foco</label>
+      <label class="range">Volume do tique-taque <input type="range" min="0" max="1" step="0.05" data-setting="tickVolume" /></label>
+    </section>
+
+    <section class="card">
+      <h2>Meus sons</h2>
+      <p class="muted small">O arquivo é copiado para a pasta do programa: se você apagar o original, o som continua funcionando.</p>
+      <ul id="custom-sounds" class="custom-sounds"></ul>
+      <button id="btn-import" class="btn">Importar som…</button>
+      <p id="import-msg" class="muted small"></p>
+    </section>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
