@@ -64,6 +64,7 @@ export async function initMusic(appSettings) {
     else if (e.payload === 'next') p.next();
     else if (e.payload === 'prev') p.prev();
   });
+  bindMediaSession();
   applyMediaKeys();
 
   // progresso da leitura das pastas
@@ -127,10 +128,52 @@ export function onSettingsChanged() {
   setView(viewName);
 }
 
-export function applyMediaKeys() {
-  invoke('set_media_keys', { enabled: !!settings.mediaKeys }).catch((e) =>
-    toast(`Teclas de mídia indisponíveis: ${e}`),
-  );
+const KEY_NAME = { playpause: 'Tocar/Pausar', next: 'Próxima', prev: 'Anterior' };
+let warnedBusy = '';
+
+export async function applyMediaKeys() {
+  let busy = [];
+  try {
+    busy = await invoke('set_media_keys', { enabled: !!settings.mediaKeys });
+  } catch {
+    busy = settings.mediaKeys ? Object.keys(KEY_NAME) : [];
+  }
+  const status = $('#media-keys-status');
+  if (busy.length) {
+    const names = busy.map((k) => KEY_NAME[k]).join(', ');
+    const msg = `Outro programa está usando a tecla ${names}. Ela ainda funciona com o app em primeiro plano ou tocando música; com ele minimizado e em silêncio, pode não funcionar.`;
+    if (status) { status.textContent = msg; status.hidden = false; }
+    // avisa uma vez só, não a cada abertura da mesma situação
+    const key = busy.join(',');
+    if (warnedBusy !== key) { warnedBusy = key; toast(`Tecla ${names} em uso por outro programa (detalhes em Configurações).`); }
+  } else if (status) {
+    status.hidden = true;
+  }
+}
+
+// Plano B das teclas de mídia: o próprio motor da janela (WebView2) recebe as
+// teclas pelo controle de mídia do Windows enquanto há música carregada.
+// Se a tecla já foi registrada acima, o Windows entrega só lá (sem dobrar).
+function bindMediaSession() {
+  const ms = navigator.mediaSession;
+  if (!ms) return;
+  const run = (fn) => () => { const p = activeP(); link.manual(p); fn(p); };
+  try {
+    ms.setActionHandler('play', run((p) => p.play()));
+    ms.setActionHandler('pause', run((p) => p.pause()));
+    ms.setActionHandler('nexttrack', run((p) => p.next()));
+    ms.setActionHandler('previoustrack', run((p) => p.prev()));
+  } catch { /* sem suporte: segue sem plano B */ }
+}
+
+function updateMediaSession() {
+  const ms = navigator.mediaSession;
+  if (!ms || typeof MediaMetadata === 'undefined') return;
+  const t = activeP()?.currentTrack;
+  try {
+    ms.metadata = t ? new MediaMetadata({ title: t.title, artist: t.artist ?? '', album: t.album ?? '' }) : null;
+    ms.playbackState = activeP()?.isPlaying ? 'playing' : 'paused';
+  } catch { /* ignora */ }
 }
 
 // =====================================================================
@@ -295,6 +338,7 @@ let lastCoverFor = null;
 function renderPlayer() {
   if (!queueList) return;
   musicListener();
+  updateMediaSession();
   const player = activeP();
   const t = player.currentTrack;
   $('#pb-queue').textContent = QUEUE_LABEL[activeName];

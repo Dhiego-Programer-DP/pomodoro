@@ -191,20 +191,31 @@ const MEDIA_KEYS: [Code; 3] = [Code::MediaPlayPause, Code::MediaTrackNext, Code:
 
 /// Liga/desliga as teclas de mídia do teclado (funcionam com o app minimizado).
 /// Enquanto ligadas, outros players (Spotify etc.) não recebem essas teclas.
+///
+/// Cada tecla é registrada separadamente: se outro programa já estiver usando
+/// uma delas, as outras continuam funcionando. Devolve as que ficaram de fora.
 #[tauri::command]
-fn set_media_keys(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+fn set_media_keys(app: tauri::AppHandle, enabled: bool) -> Vec<String> {
     let gs = app.global_shortcut();
+    let mut busy = Vec::new();
     for code in MEDIA_KEYS {
         let sc = Shortcut::new(None, code);
         if enabled {
-            if !gs.is_registered(sc) {
-                gs.register(sc).map_err(|e| e.to_string())?;
+            if !gs.is_registered(sc) && gs.register(sc).is_err() {
+                busy.push(
+                    match code {
+                        Code::MediaPlayPause => "playpause",
+                        Code::MediaTrackNext => "next",
+                        _ => "prev",
+                    }
+                    .to_string(),
+                );
             }
         } else if gs.is_registered(sc) {
             let _ = gs.unregister(sc);
         }
     }
-    Ok(())
+    busy
 }
 
 // ---------------------------------------------------------------- janela mini
@@ -321,6 +332,15 @@ fn now_ms() -> i64 {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Uma instância só: abrir o app de novo traz a janela que já está aberta.
+        // Duas cópias abertas brigariam pelas teclas de mídia e pelo banco.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(main) = app.get_webview_window("main") {
+                let _ = main.unminimize();
+                let _ = main.show();
+                let _ = main.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(
