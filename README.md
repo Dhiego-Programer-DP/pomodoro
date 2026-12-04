@@ -47,7 +47,7 @@ Pomodoro para Windows, leve (Tauri) e 100% offline. Criado por Dhiego.
 Também: aparência clara, escura ou seguindo o Windows; janela mini abre na hora e fecha junto com o app.
 
 ## Próximas fases
-6. Conta e sincronização entre dispositivos (Firebase) · Integração música ↔ timer · 4. Janela mini · 5. Relatórios · 6. Ajustes finais
+6. Conta e sincronização entre dispositivos (Firebase) · 7. Ajustes finais
 
 ## Como compilar
 O GitHub Actions compila sozinho a cada push na branch `main`
