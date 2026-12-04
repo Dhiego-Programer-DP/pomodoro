@@ -85,6 +85,12 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (queue_name, position)
     );
     "#,
+    // v2 — título da tarefa guardado na própria sessão
+    r#"
+    ALTER TABLE sessions ADD COLUMN task_title TEXT;
+    UPDATE sessions SET task_title = (SELECT title FROM tasks WHERE tasks.id = sessions.task_id)
+     WHERE task_id IS NOT NULL;
+    "#,
 ];
 
 pub fn open(path: &Path) -> Result<Connection, String> {

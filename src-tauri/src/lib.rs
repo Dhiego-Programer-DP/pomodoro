@@ -8,6 +8,7 @@
 //! - Importação de sons personalizados (cópia para a pasta do app)
 
 mod db;
+mod export;
 mod music;
 
 use std::path::PathBuf;
@@ -266,8 +267,10 @@ fn position_visible(app: &tauri::AppHandle, x: f64, y: f64) -> bool {
 /// Abre a janela mini: sem bordas, sempre por cima das outras.
 /// Ela não guarda estado nenhum: só mostra o que a janela principal manda
 /// e devolve os cliques. Assim as duas nunca discordam.
+// `async`: no Windows, criar uma janela a partir de um comando que roda na
+// thread principal trava o WebView2 (a mini só aparecia ao fechar o app).
 #[tauri::command]
-fn open_mini(app: tauri::AppHandle, geom: MiniGeom, minimize_main: bool) -> Result<(), String> {
+async fn open_mini(app: tauri::AppHandle, geom: MiniGeom, minimize_main: bool) -> Result<(), String> {
     if let Some(win) = app.get_webview_window("mini") {
         let _ = win.show();
         let _ = win.set_focus();
@@ -282,7 +285,8 @@ fn open_mini(app: tauri::AppHandle, geom: MiniGeom, minimize_main: bool) -> Resu
             .skip_taskbar(true)
             .resizable(true)
             .inner_size(w, h)
-            .min_inner_size(240.0, 84.0);
+            .min_inner_size(240.0, 84.0)
+            .theme(*THEME.lock().unwrap_or_else(|e| e.into_inner()));
         match (geom.x, geom.y) {
             (Some(x), Some(y)) if position_visible(&app, x, y) => b = b.position(x, y),
             _ => {
@@ -341,6 +345,37 @@ fn show_main(app: tauri::AppHandle) {
         let _ = main.show();
         let _ = main.set_focus();
     }
+}
+
+// ---------------------------------------------------------------- aparência
+
+static THEME: Mutex<Option<tauri::Theme>> = Mutex::new(None);
+
+/// Claro, escuro ou seguir o Windows (None). Muda também a barra de título.
+#[tauri::command]
+fn set_theme(app: tauri::AppHandle, theme: String) {
+    let t = match theme.as_str() {
+        "light" => Some(tauri::Theme::Light),
+        "dark" => Some(tauri::Theme::Dark),
+        _ => None,
+    };
+    *THEME.lock().unwrap_or_else(|e| e.into_inner()) = t;
+    for (_, w) in app.webview_windows() {
+        let _ = w.set_theme(t);
+    }
+}
+
+// ---------------------------------------------------------------- relatórios
+
+#[tauri::command(async)]
+fn export_xlsx(path: String, sheets: Vec<export::Sheet>) -> Result<(), String> {
+    export::write_xlsx(&path, &sheets)
+}
+
+#[tauri::command]
+async fn export_pdf(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    let win = app.get_webview_window("main").ok_or("janela principal não encontrada")?;
+    run_blocking(move || export::print_to_pdf(&win, path)).await
 }
 
 fn now_ms() -> i64 {
@@ -411,8 +446,24 @@ pub fn run() {
             set_media_keys,
             open_mini,
             close_mini,
-            show_main
+            show_main,
+            set_theme,
+            export_xlsx,
+            export_pdf
         ])
+        // Fechar a janela principal encerra o programa (a mini junto)
+        .on_window_event(|window, event| {
+            if window.label() == "main" {
+                if let WindowEvent::CloseRequested { .. } = event {
+                    if let Some(mini) = window.app_handle().get_webview_window("mini") {
+                        let _ = mini.destroy();
+                    }
+                }
+                if let WindowEvent::Destroyed = event {
+                    window.app_handle().exit(0);
+                }
+            }
+        })
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Pomodoro");
 }
