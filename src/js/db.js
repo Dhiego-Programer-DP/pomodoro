@@ -21,6 +21,8 @@ export const DEFAULT_SETTINGS = {
   alarmVolume: 0.8,
   alarmRepeat: false,                // repetir até clicar em "Parar alarme"
   activeTaskId: null,
+  musicVolume: 0.7,
+  mediaKeys: true,
 };
 
 export async function loadSettings() {

@@ -15,12 +15,26 @@
     <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 4v16l11-8zM18 4v16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 10l4 4M20 10l-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5v14L8 12zM6 5v14" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5v14l11-7zM18 5v14" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3c4 0 6 10 10 10h5M3 17h3c1.5 0 2.7-1.4 3.7-3M14.3 10c1-1.6 2.2-3 3.7-3h3M18 4l3 3-3 3M18 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h13l-3-3M20 13v2a3 3 0 0 1-3 3H4l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-repeat-one" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h13l-3-3M20 13v2a3 3 0 0 1-3 3H4l3 3M11 10l1.5-1v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="i-playlist-next" viewBox="0 0 24 24"><path d="M4 6h11M4 12h8M4 18h6M15 13l5 3.5-5 3.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
   </svg>
 
   <header class="topbar">
     <div class="brand"><img src="icon.png" alt="" width="20" height="20" /> Pomodoro</div>
     <nav>
       <button class="nav-btn active" data-view="timer">Timer</button>
+      <button class="nav-btn" data-view="music">Música</button>
       <button class="nav-btn" data-view="settings">Configurações</button>
     </nav>
   </header>
@@ -82,6 +96,46 @@
     </aside>
   </main>
 
+  <!-- ===================== MÚSICA ===================== -->
+  <main id="view-music" class="view music" hidden>
+    <aside class="card folders">
+      <div class="card-head"><h2>Pastas</h2><span id="scan-status" class="muted small"></span></div>
+      <ul id="folder-list" class="folder-list"></ul>
+      <div class="folder-actions">
+        <button id="btn-add-folder" class="btn"><svg><use href="#i-plus"/></svg>Adicionar pasta</button>
+        <button id="btn-rescan" class="btn icon" title="Procurar músicas novas nas pastas" aria-label="Atualizar"><svg><use href="#i-reset"/></svg></button>
+      </div>
+    </aside>
+
+    <section class="card library">
+      <div class="card-head">
+        <input id="lib-search" type="search" placeholder="Buscar título, artista ou álbum" autocomplete="off" />
+        <button id="btn-play-all" class="btn" title="Substitui a fila por estas músicas"><svg><use href="#i-play"/></svg>Tocar</button>
+        <button id="btn-queue-all" class="btn icon" title="Adicionar todas ao fim da fila" aria-label="Adicionar todas à fila"><svg><use href="#i-plus"/></svg></button>
+      </div>
+      <p id="lib-count" class="muted small list-meta"></p>
+      <div id="lib-list" class="list"></div>
+      <div id="lib-empty" class="empty-state" hidden>
+        <svg><use href="#i-music"/></svg>
+        <p>Adicione uma pasta com suas músicas para montar a biblioteca.</p>
+        <button id="lib-empty-add" class="btn">Adicionar pasta</button>
+      </div>
+      <p class="muted small list-meta">Duplo clique toca a lista a partir da música.</p>
+    </section>
+
+    <section class="card queue">
+      <div class="card-head">
+        <h2>Fila de reprodução</h2>
+        <button id="btn-queue-locate" class="btn icon" title="Ir para a música atual" aria-label="Ir para a música atual"><svg><use href="#i-target"/></svg></button>
+        <button id="btn-queue-clear" class="btn icon" title="Limpar fila" aria-label="Limpar fila"><svg><use href="#i-trash"/></svg></button>
+      </div>
+      <p id="queue-count" class="muted small list-meta"></p>
+      <div id="queue-list" class="list"></div>
+      <p id="queue-empty" class="empty">A fila está vazia. Toque uma pasta ou adicione músicas.</p>
+      <p class="muted small list-meta">Arraste pelos pontinhos para mudar a ordem.</p>
+    </section>
+  </main>
+
   <!-- ===================== CONFIGURAÇÕES ===================== -->
   <main id="view-settings" class="view settings" hidden>
     <section class="card">
@@ -120,6 +174,12 @@
     </section>
 
     <section class="card">
+      <h2>Música</h2>
+      <label class="check"><input type="checkbox" data-setting="mediaKeys" /> Usar as teclas de mídia do teclado (tocar/pausar, próxima, anterior)</label>
+      <p class="muted small">Funcionam com o app minimizado. Enquanto ligadas, outros players não recebem essas teclas.</p>
+    </section>
+
+    <section class="card">
       <h2>Meus sons</h2>
       <p class="muted small">O arquivo é copiado para a pasta do programa: se você apagar o original, o som continua funcionando.</p>
       <ul id="custom-sounds" class="custom-sounds"></ul>
@@ -127,6 +187,34 @@
       <p id="import-msg" class="muted small"></p>
     </section>
   </main>
+
+  <!-- ===================== BARRA DO PLAYER ===================== -->
+  <footer class="playerbar">
+    <div class="pb-track">
+      <div class="pb-cover"><svg><use href="#i-music"/></svg><img id="pb-cover" alt="" hidden /></div>
+      <div class="pb-text"><span id="pb-title">Nada tocando</span><span id="pb-artist" class="muted small"></span></div>
+    </div>
+    <div class="pb-center">
+      <div class="pb-controls">
+        <button id="pb-shuffle" class="ibtn toggle" title="Aleatório" aria-label="Aleatório"><svg><use href="#i-shuffle"/></svg></button>
+        <button id="pb-prev" class="ibtn" title="Anterior" aria-label="Anterior"><svg><use href="#i-prev"/></svg></button>
+        <button id="pb-play" class="pb-play" aria-label="Tocar ou pausar"><svg><use href="#i-play"/></svg></button>
+        <button id="pb-next" class="ibtn" title="Próxima" aria-label="Próxima"><svg><use href="#i-next"/></svg></button>
+        <button id="pb-repeat" class="ibtn toggle on" title="Repetir" aria-label="Repetir"><svg><use href="#i-repeat"/></svg></button>
+      </div>
+      <div class="pb-seek">
+        <span id="pb-cur" class="muted small">0:00</span>
+        <input id="pb-seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="Posição da música" />
+        <span id="pb-dur" class="muted small">0:00</span>
+      </div>
+    </div>
+    <div class="pb-volume">
+      <button id="pb-mute" class="ibtn" title="Mudo" aria-label="Mudo"><svg><use href="#i-volume"/></svg></button>
+      <input id="pb-volume" type="range" min="0" max="1" step="0.01" aria-label="Volume da música" />
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" hidden></div>
 
   <script type="module" src="js/main.js"></script>
 </body>

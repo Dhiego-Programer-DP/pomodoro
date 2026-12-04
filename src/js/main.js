@@ -3,6 +3,7 @@ import { TimerEngine, MODE_LABEL } from './engine.js';
 import { loadSettings, saveSetting, recordSession, todayStats } from './db.js';
 import * as sounds from './sounds.js';
 import * as tasks from './tasks.js';
+import { initMusic, applyMediaKeys } from './music.js';
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -46,6 +47,7 @@ async function init() {
   await refreshTasks();
   await refreshStats();
   render();
+  await initMusic(settings);
 }
 
 // =====================================================================
@@ -188,8 +190,7 @@ function bindTimerUI() {
   document.querySelectorAll('.nav-btn').forEach((b) =>
     b.addEventListener('click', () => {
       document.querySelectorAll('.nav-btn').forEach((x) => x.classList.toggle('active', x === b));
-      $('#view-timer').hidden = b.dataset.view !== 'timer';
-      $('#view-settings').hidden = b.dataset.view !== 'settings';
+      for (const v of ['timer', 'music', 'settings']) $(`#view-${v}`).hidden = b.dataset.view !== v;
     }),
   );
 }
@@ -373,6 +374,7 @@ function bindSettingsUI() {
       engine.updateSettings(settings);
       if (key === 'notifications' && value) ensureNotificationPermission();
       if (key.startsWith('tick')) scheduleIfRunning();
+      if (key === 'mediaKeys') applyMediaKeys();
       render();
     });
   });

@@ -8,6 +8,7 @@
 //! - Importação de sons personalizados (cópia para a pasta do app)
 
 mod db;
+mod music;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -15,6 +16,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 use tauri::{Emitter, Manager, State};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutState};
 
 pub struct AppState {
     pub db: Mutex<rusqlite::Connection>,
@@ -93,6 +95,122 @@ fn delete_custom_sound(app: tauri::AppHandle, path: String) -> Result<(), String
     }
 }
 
+// ---------------------------------------------------------------- música
+
+fn allow_folder(app: &tauri::AppHandle, path: &str) {
+    // Libera o protocolo de arquivos locais só para as pastas que você escolheu
+    let _ = app.asset_protocol_scope().allow_directory(path, true);
+}
+
+fn run_blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    std::thread::spawn(f).join().map_err(|_| "falha interna".to_string())?
+}
+
+#[tauri::command]
+async fn add_music_folder(app: tauri::AppHandle, path: String) -> Result<Value, String> {
+    run_blocking(move || {
+        let id = {
+            let state = app.state::<AppState>();
+            let conn = state.db.lock().map_err(|e| e.to_string())?;
+            conn.execute(
+                "INSERT INTO music_folders(path, added_at) VALUES (?, ?)",
+                rusqlite::params![path, now_ms()],
+            )
+            .map_err(|_| "Essa pasta já está na biblioteca".to_string())?;
+            conn.last_insert_rowid()
+        };
+        allow_folder(&app, &path);
+        let r = music::scan_folder(&app, id, &path)?;
+        Ok(serde_json::json!({ "id": id, "result": r }))
+    })
+}
+
+#[tauri::command]
+async fn rescan_folders(app: tauri::AppHandle) -> Result<Value, String> {
+    run_blocking(move || {
+        let folders: Vec<(i64, String)> = {
+            let state = app.state::<AppState>();
+            let conn = state.db.lock().map_err(|e| e.to_string())?;
+            let mut stmt = conn.prepare("SELECT id, path FROM music_folders").map_err(|e| e.to_string())?;
+            let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())?;
+            rows.flatten().collect()
+        };
+        let (mut updated, mut removed) = (0, 0);
+        for (id, path) in folders {
+            // Pasta desconectada (pendrive, HD externo): não apaga nada
+            if !std::path::Path::new(&path).is_dir() {
+                continue;
+            }
+            let r = music::scan_folder(&app, id, &path)?;
+            updated += r.updated;
+            removed += r.removed;
+        }
+        Ok(serde_json::json!({ "updated": updated, "removed": removed }))
+    })
+}
+
+#[tauri::command]
+fn remove_music_folder(state: State<AppState>, id: i64) -> Result<(), String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    conn.execute("DELETE FROM music_folders WHERE id = ?", [id]).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn get_cover(app: tauri::AppHandle, track_id: i64) -> Result<Option<String>, String> {
+    run_blocking(move || {
+        let path: Option<String> = {
+            let state = app.state::<AppState>();
+            let conn = state.db.lock().map_err(|e| e.to_string())?;
+            conn.query_row("SELECT path FROM tracks WHERE id = ? AND has_cover = 1", [track_id], |r| r.get(0))
+                .ok()
+        };
+        match path {
+            Some(p) => music::cover_path(&app, track_id, &p),
+            None => Ok(None),
+        }
+    })
+    .or(Ok(None)) // capa é enfeite: qualquer falha vira "sem capa"
+}
+
+#[tauri::command]
+fn save_queue(state: State<AppState>, name: String, queue: music::QueueState) -> Result<(), String> {
+    let mut conn = state.db.lock().map_err(|e| e.to_string())?;
+    music::save_queue(&mut conn, &name, &queue).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn load_queue(state: State<AppState>, name: String) -> Result<music::QueueState, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    music::load_queue(&conn, &name).map_err(|e| e.to_string())
+}
+
+// ---------------------------------------------------------------- teclas de mídia
+
+const MEDIA_KEYS: [Code; 3] = [Code::MediaPlayPause, Code::MediaTrackNext, Code::MediaTrackPrevious];
+
+/// Liga/desliga as teclas de mídia do teclado (funcionam com o app minimizado).
+/// Enquanto ligadas, outros players (Spotify etc.) não recebem essas teclas.
+#[tauri::command]
+fn set_media_keys(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+    let gs = app.global_shortcut();
+    for code in MEDIA_KEYS {
+        let sc = Shortcut::new(None, code);
+        if enabled {
+            if !gs.is_registered(sc) {
+                gs.register(sc).map_err(|e| e.to_string())?;
+            }
+        } else if gs.is_registered(sc) {
+            let _ = gs.unregister(sc);
+        }
+    }
+    Ok(())
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+}
+
 // ---------------------------------------------------------------- app
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -100,11 +218,36 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, shortcut, event| {
+                    if event.state() != ShortcutState::Pressed {
+                        return;
+                    }
+                    let key = match shortcut.key {
+                        Code::MediaPlayPause => "playpause",
+                        Code::MediaTrackNext => "next",
+                        Code::MediaTrackPrevious => "prev",
+                        _ => return,
+                    };
+                    let _ = app.emit("media-key", key);
+                })
+                .build(),
+        )
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             let conn = db::open(&data_dir.join("pomodoro.db"))
                 .map_err(|e| Box::<dyn std::error::Error>::from(e))?;
+            // Libera de novo as pastas de música já cadastradas
+            let folders: Vec<String> = {
+                let mut stmt = conn.prepare("SELECT path FROM music_folders")?;
+                let rows = stmt.query_map([], |r| r.get(0))?;
+                rows.flatten().collect()
+            };
+            for f in folders {
+                allow_folder(app.handle(), &f);
+            }
             app.manage(AppState { db: Mutex::new(conn) });
             Ok(())
         })
@@ -113,7 +256,14 @@ pub fn run() {
             db_select,
             schedule_timer,
             import_sound,
-            delete_custom_sound
+            delete_custom_sound,
+            add_music_folder,
+            rescan_folders,
+            remove_music_folder,
+            get_cover,
+            save_queue,
+            load_queue,
+            set_media_keys
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Pomodoro");
