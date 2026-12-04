@@ -8,9 +8,9 @@
   --alpha: 0.95; /* transparência ajustável nas Configurações */
   font-family: "Segoe UI", system-ui, sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --text: #ecebe7; --text-2: #9b9a95; --hover: rgba(255, 255, 255, 0.09); --bg-rgb: 31, 31, 30; }
+:root[data-theme="dark"] { --text: #ecebe7; --text-2: #9b9a95; --hover: rgba(255, 255, 255, 0.09); --bg-rgb: 31, 31, 30;   color-scheme: dark;
 }
+:root[data-theme="light"] { color-scheme: light; }
 body[data-mode="short"] { --mode: #1d9e75; --mode-soft: rgba(29, 158, 117, 0.16); }
 body[data-mode="long"]  { --mode: #378add; --mode-soft: rgba(55, 138, 221, 0.16); }
 

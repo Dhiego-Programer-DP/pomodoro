@@ -10,6 +10,8 @@ const { invoke } = window.__TAURI__.core;
 const $ = (s) => document.querySelector(s);
 
 let state = null;
+// até a principal mandar o estado, segue o Windows
+document.documentElement.dataset.theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 
 const send = (cmd) => emitTo('main', 'mini-cmd', { cmd });
 
@@ -30,6 +32,7 @@ function useIcon(el, name) {
 function renderStatic() {
   if (!state) return;
   document.body.dataset.mode = state.mode;
+  if (state.theme) document.documentElement.dataset.theme = state.theme;
   document.documentElement.style.setProperty('--alpha', state.opacity);
   $('#label').textContent = state.label;
   $('#track-title').textContent = state.track ? state.track : 'Nada tocando';

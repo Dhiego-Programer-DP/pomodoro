@@ -28,7 +28,7 @@ Pomodoro para Windows, leve (Tauri) e 100% offline. Criado por Dhiego.
 - Só uma toca por vez; o alarme não briga com a música
 - Ação manual vence a automação: se você pausar ou der play, o timer respeita
 
-## Fase 4 (atual) — janela mini
+## Fase 4 — janela mini
 - Botão "Mini" no topo ou Ctrl+M: janela pequena, sem bordas, sempre por cima de tudo
 - Timer, barra de progresso, música atual, iniciar/pausar, pular, tocar/pausar música e próxima
 - Arrasta por qualquer parte livre, redimensiona pelas bordas, lembra posição e tamanho
@@ -36,8 +36,18 @@ Pomodoro para Windows, leve (Tauri) e 100% offline. Criado por Dhiego.
 - Opacidade do fundo ajustável; texto continua nítido
 - A mini não tem timer próprio: mostra o estado da principal, então as duas nunca discordam
 
+## Fase 5 (atual) — relatórios
+- Períodos: hoje, semana, mês, 30 dias, ano ou personalizado
+- Tempo focado, pomodoros, taxa de conclusão, média por dia ativo, sequência de dias
+- Gráfico por dia (ou por mês no ano), por tarefa e mapa de calor dia × hora
+- Exporta PDF (gerado pelo WebView2, A4) e Excel (abas Resumo, Por dia, Por tarefa, Sessões)
+- Os arquivos ficam no computador; nada vai para a nuvem
+- O nome da tarefa fica gravado na sessão (apagar a tarefa não some com o histórico)
+
+Também: aparência clara, escura ou seguindo o Windows; janela mini abre na hora e fecha junto com o app.
+
 ## Próximas fases
-5. Integração música ↔ timer · 4. Janela mini · 5. Relatórios · 6. Ajustes finais
+6. Conta e sincronização entre dispositivos (Firebase) · Integração música ↔ timer · 4. Janela mini · 5. Relatórios · 6. Ajustes finais
 
 ## Como compilar
 O GitHub Actions compila sozinho a cada push na branch `main`
@@ -58,11 +68,15 @@ src/                 interface (HTML/CSS/JS, sem dependências externas)
   js/vlist.js        lista virtualizada com arrastar
   js/music.js        tela de música e barra do player
   js/mini.js         janela mini (só exibe e manda comandos)
+  js/reports.js      cálculos dos relatórios (puros)
+  js/reportsView.js  tela de relatórios e exportação
+  js/theme.js        aparência clara/escura
   js/main.js         liga tudo à tela
 src-tauri/           núcleo nativo (Rust)
   src/lib.rs         comandos: banco, agendador de fim de ciclo, sons
   src/db.rs          SQLite + migrações (esquema completo já criado)
   src/music.rs       varredura de pastas, metadados, capas, fila
+  src/export.rs      Excel (rust_xlsxwriter) e PDF (WebView2)
 ```
 
 Os dados ficam em `%APPDATA%\com.dhiego.pomodoro\pomodoro.db`.

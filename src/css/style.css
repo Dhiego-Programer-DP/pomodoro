@@ -10,10 +10,8 @@
   --mode-soft: rgba(226, 75, 74, 0.12);
   --radius: 8px;
   font-family: "Segoe UI", system-ui, sans-serif;
-  color-scheme: light dark;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-theme="dark"] {
     --bg: #161615;
     --surface: #1f1f1e;
     --text: #ecebe7;
@@ -21,8 +19,9 @@
     --border: rgba(255, 255, 255, 0.09);
     --border-2: rgba(255, 255, 255, 0.2);
     --hover: rgba(255, 255, 255, 0.06);
-  }
+    color-scheme: dark;
 }
+:root[data-theme="light"] { color-scheme: light; }
 /* Cor muda com o modo: dá para saber o estado só de olhar de canto de olho */
 body[data-mode="short"] { --mode: #1d9e75; --mode-soft: rgba(29, 158, 117, 0.14); }
 body[data-mode="long"]  { --mode: #378add; --mode-soft: rgba(55, 138, 221, 0.14); }
@@ -212,3 +211,60 @@ input[type="range"] { accent-color: var(--mode); }
 
 .mini-btn { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; border: 1px solid var(--border-2) !important; }
 .mini-btn svg { width: 16px; height: 16px; }
+
+/* ---------- relatórios ---------- */
+.reports { overflow-y: auto; display: flex; flex-direction: column; gap: 12px; --rep: #e24b4a; }
+.reports > * { flex-shrink: 0; }
+.print-header { display: none; }
+.report-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rep-chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.rep-chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border-2); background: none; color: var(--text-2); cursor: pointer; }
+.rep-chip:hover { background: var(--hover); }
+.rep-chip.active { background: var(--text); color: var(--surface); border-color: var(--text); }
+.rep-custom { display: flex; align-items: center; gap: 6px; }
+.rep-custom input { padding: 5px 8px; border: 1px solid var(--border-2); border-radius: var(--radius); background: var(--surface); }
+.rep-export { margin-left: auto; display: flex; gap: 6px; }
+.rep-label { margin: -4px 2px 0; }
+.rep-empty { min-height: 220px; }
+#rep-body { display: flex; flex-direction: column; gap: 12px; }
+.rep-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.rep-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rep-card-label { font-size: 12px; color: var(--text-2); }
+.rep-card-value { font-size: 22px; font-weight: 600; }
+.rep-card-sub { font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart, .heat { width: 100%; height: auto; display: block; }
+.heat { max-width: 640px; }
+.chart .grid { stroke: var(--border); stroke-width: 1; }
+.chart .bar { fill: var(--rep); }
+.chart .bar:hover { opacity: 0.8; }
+.axis { fill: var(--text-2); font-size: 11px; font-family: inherit; }
+.heat .cell { fill: var(--hover); }
+.heat .cell.on { fill: var(--rep); }
+.rep-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 12px; }
+.rep-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rep-table th { text-align: left; font-weight: 600; color: var(--text-2); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border-2); }
+.rep-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.rep-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rep-table tr.brk td { color: var(--text-2); }
+.rep-task-name { display: flex; flex-direction: column; gap: 3px; }
+.rep-share { height: 3px; border-radius: 2px; background: var(--rep); opacity: 0.7; }
+.btn:disabled { opacity: 0.5; cursor: wait; }
+
+/* ---------- impressão / PDF: só o relatório, sempre claro ---------- */
+@media print {
+  :root[data-theme] { --bg: #fff; --surface: #fff; --text: #1f1e1c; --text-2: #5f5e5a; --border: rgba(0,0,0,0.12); --border-2: rgba(0,0,0,0.2); --hover: rgba(0,0,0,0.06); color-scheme: light; }
+  html, body { height: auto !important; overflow: visible !important; display: block !important; background: #fff !important; }
+  .topbar, .playerbar, .toast, #alarm-banner, .report-toolbar, .rep-label { display: none !important; }
+  main.view:not(#view-reports) { display: none !important; }
+  #view-reports { display: flex !important; overflow: visible !important; height: auto !important; padding: 0 !important; }
+  .print-header { display: block; margin-bottom: 4px; }
+  .print-header h1 { font-size: 18px; margin: 0 0 2px; }
+  .card, .rep-card { break-inside: avoid; }
+  .rep-sessions-card { break-inside: auto; }
+  .rep-table tr { break-inside: avoid; }
+  .rep-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .rep-card { padding: 8px 10px; }
+  .rep-card-value { font-size: 18px; }
+  .rep-two { grid-template-columns: 1fr; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

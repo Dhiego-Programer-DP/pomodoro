@@ -3,6 +3,8 @@ import { TimerEngine, MODE_LABEL } from './engine.js';
 import { loadSettings, saveSetting, recordSession, todayStats } from './db.js';
 import * as sounds from './sounds.js';
 import * as tasks from './tasks.js';
+import { initReports, refreshReports, reportsVisible } from './reportsView.js';
+import { applyTheme, effectiveTheme, watchSystemTheme } from './theme.js';
 import { initMusic, applyMediaKeys, link, onSettingsChanged, onMusicChange, nowPlaying, musicCmd } from './music.js';
 
 const { invoke } = window.__TAURI__.core;
@@ -19,8 +21,18 @@ let taskCache = [];
 // =====================================================================
 // Inicialização
 // =====================================================================
+// Antes de tudo: segue o Windows até as configurações carregarem (sem "piscar")
+applyTheme('system');
+
+function setAppTheme(pref) {
+  applyTheme(pref);
+  invoke('set_theme', { theme: pref }).catch(() => {});
+}
+
 async function init() {
   settings = await loadSettings();
+  setAppTheme(settings.theme);
+  watchSystemTheme(() => settings.theme, () => pushMini(true));
   await sounds.loadCustomSounds();
   engine = new TimerEngine(settings);
 
@@ -48,6 +60,7 @@ async function init() {
   await refreshStats();
   render();
   await initMusic(settings);
+  initReports({ toast: showToast });
   await initMini();
 }
 
@@ -72,6 +85,7 @@ function miniState() {
     track: np.track,
     musicPlaying: np.playing,
     alarm: !$('#alarm-banner').hidden,
+    theme: effectiveTheme(settings.theme),
     opacity: settings.miniOpacity,
   };
 }
@@ -230,8 +244,10 @@ async function onCycleEnd() {
 async function saveSession(session) {
   if (!session) return;
   const taskId = session.mode === 'focus' ? settings.activeTaskId : null;
-  await recordSession(session, taskId);
+  const title = taskId ? taskCache.find((t) => t.id === taskId)?.title : null;
+  await recordSession(session, taskId, title);
   await refreshStats();
+  if (reportsVisible()) refreshReports();
 }
 
 // =====================================================================
@@ -293,7 +309,8 @@ function bindTimerUI() {
   document.querySelectorAll('.nav-btn[data-view]').forEach((b) =>
     b.addEventListener('click', () => {
       document.querySelectorAll('.nav-btn[data-view]').forEach((x) => x.classList.toggle('active', x === b));
-      for (const v of ['timer', 'music', 'settings']) $(`#view-${v}`).hidden = b.dataset.view !== v;
+      for (const v of ['timer', 'music', 'reports', 'settings']) $(`#view-${v}`).hidden = b.dataset.view !== v;
+      if (b.dataset.view === 'reports') refreshReports();
     }),
   );
 }
@@ -308,6 +325,14 @@ function bindKeyboard() {
     else if (e.key === 'r' || e.key === 'R') reset();
     else if (e.key === 's' || e.key === 'S') skip();
   });
+}
+
+function showToast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(showToast.t);
+  showToast.t = setTimeout(() => (el.hidden = true), 3500);
 }
 
 function showAlarmBanner(text) {
@@ -483,6 +508,7 @@ function bindSettingsUI() {
       if (key === 'mediaKeys') applyMediaKeys();
       if (key === 'breakMusic') onSettingsChanged();
       if (key.startsWith('mini')) pushMini(true);
+      if (key === 'theme') { setAppTheme(value); pushMini(true); }
       render();
     });
   });

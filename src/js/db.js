@@ -24,6 +24,7 @@ export const DEFAULT_SETTINGS = {
   musicVolume: 0.7,
   mediaKeys: true,
   breakMusic: 'silence', // silence | playlist | continue
+  theme: 'system',        // system | light | dark
   miniOpacity: 0.95,
   miniMinimizeMain: true,
   miniGeom: {},
@@ -45,11 +46,12 @@ export function saveSetting(key, value) {
   );
 }
 
-export function recordSession(s, taskId) {
+// O título vai junto: se a tarefa for apagada depois, o relatório não perde o nome
+export function recordSession(s, taskId, taskTitle) {
   return db.exec(
-    `INSERT INTO sessions(mode, started_at, ended_at, planned_sec, actual_sec, completed, task_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [s.mode, s.startedAt, s.endedAt, s.plannedSec, s.actualSec, s.completed ? 1 : 0, taskId ?? null],
+    `INSERT INTO sessions(mode, started_at, ended_at, planned_sec, actual_sec, completed, task_id, task_title)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [s.mode, s.startedAt, s.endedAt, s.plannedSec, s.actualSec, s.completed ? 1 : 0, taskId ?? null, taskTitle ?? null],
   );
 }
 

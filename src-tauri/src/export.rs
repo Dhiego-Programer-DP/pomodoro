@@ -119,7 +119,7 @@ pub fn print_to_pdf(win: &tauri::WebviewWindow, path: String) -> Result<(), Stri
 
                 let wide: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
                 let handler = PrintToPdfCompletedHandler::create(Box::new(move |hr, ok| {
-                    let _ = tx.send(if hr.is_ok() && ok.as_bool() {
+                    let _ = tx.send(if hr.is_ok() && ok {
                         Ok(())
                     } else {
                         Err("O WebView2 não conseguiu gerar o PDF".into())

@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "scripts": {
     "tauri": "tauri",
-    "test": "node tests/engine.test.mjs && node tests/queue.test.mjs && node tests/link.test.mjs"
+    "test": "node tests/engine.test.mjs && node tests/queue.test.mjs && node tests/link.test.mjs && node tests/reports.test.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"
