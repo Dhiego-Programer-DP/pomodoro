@@ -99,10 +99,17 @@ pub struct ScanResult {
 }
 
 /// Varre uma pasta já cadastrada e sincroniza a tabela `tracks`.
-/// O banco fica travado só durante a gravação final, nunca durante a leitura
-/// dos arquivos, então a interface continua respondendo.
+///
+/// - O banco fica travado só por instantes (lotes de 200 músicas), nunca
+///   durante a leitura dos arquivos: a tela continua respondendo.
+/// - O progresso é avisado SEMPRE com o banco já liberado.
+/// - Músicas guardadas só na nuvem (OneDrive) não são baixadas para ler as
+///   tags: entram com o nome do arquivo e o resto é lido quando tocar.
 pub fn scan_folder(app: &tauri::AppHandle, folder_id: i64, root: &str) -> Result<ScanResult, String> {
     let state = app.state::<AppState>();
+    let progress = |done: usize, total: usize| {
+        let _ = app.emit("scan-progress", json!({ "folderId": folder_id, "done": done, "total": total }));
+    };
 
     let existing: HashMap<String, i64> = {
         let conn = state.db.lock().map_err(|e| e.to_string())?;
@@ -113,8 +120,9 @@ pub fn scan_folder(app: &tauri::AppHandle, folder_id: i64, root: &str) -> Result
             .query_map([folder_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<i64>>(1)?.unwrap_or(-1))))
             .map_err(|e| e.to_string())?;
         rows.flatten().collect()
-    };
+    }; // banco liberado aqui
 
+    progress(0, 0); // "procurando arquivos…"
     let files = walk_audio(Path::new(root));
     let total = files.len();
     let seen: HashSet<String> = files.iter().map(|(p, _)| p.to_string_lossy().to_string()).collect();
@@ -123,22 +131,65 @@ pub fn scan_folder(app: &tauri::AppHandle, folder_id: i64, root: &str) -> Result
         .iter()
         .filter(|(p, m)| existing.get(&*p.to_string_lossy()) != Some(m))
         .collect();
+    let n = to_read.len();
+    progress(0, n);
 
-    let mut metas = Vec::with_capacity(to_read.len());
-    for (i, (path, mtime)) in to_read.iter().enumerate() {
-        metas.push(read_meta(path, *mtime));
-        if i % 25 == 0 {
-            let _ = app.emit("scan-progress", json!({ "folderId": folder_id, "done": i, "total": to_read.len() }));
-        }
+    const BATCH: usize = 200;
+    let mut done = 0;
+    for chunk in to_read.chunks(BATCH) {
+        let metas: Vec<TrackMeta> = chunk
+            .iter()
+            .map(|(path, mtime)| {
+                if is_cloud_only(path) { meta_from_name(path) } else { read_meta(path, *mtime) }
+            })
+            .collect();
+        {
+            let mut conn = state.db.lock().map_err(|e| e.to_string())?;
+            write_scan(&mut conn, folder_id, &metas, &[]).map_err(|e| e.to_string())?;
+        } // banco liberado antes de avisar a tela
+        done += metas.len();
+        progress(done, n);
     }
 
     let removed: Vec<&String> = existing.keys().filter(|p| !seen.contains(*p)).collect();
+    if !removed.is_empty() {
+        let mut conn = state.db.lock().map_err(|e| e.to_string())?;
+        write_scan(&mut conn, folder_id, &[], &removed).map_err(|e| e.to_string())?;
+    }
 
-    let mut conn = state.db.lock().map_err(|e| e.to_string())?;
-    write_scan(&mut conn, folder_id, &metas, &removed).map_err(|e| e.to_string())?;
+    Ok(ScanResult { total, updated: n, removed: removed.len() })
+}
 
-    let _ = app.emit("scan-progress", json!({ "folderId": folder_id, "done": to_read.len(), "total": to_read.len() }));
-    Ok(ScanResult { total, updated: metas.len(), removed: removed.len() })
+/// Arquivo do OneDrive (ou similar) que existe só na nuvem?
+#[cfg(windows)]
+fn is_cloud_only(path: &Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const OFFLINE: u32 = 0x1000;
+    const RECALL_ON_OPEN: u32 = 0x40000;
+    const RECALL_ON_DATA_ACCESS: u32 = 0x400000;
+    std::fs::metadata(path)
+        .map(|m| m.file_attributes() & (OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS) != 0)
+        .unwrap_or(false)
+}
+
+#[cfg(not(windows))]
+fn is_cloud_only(_path: &Path) -> bool {
+    false
+}
+
+/// Dados mínimos sem abrir o arquivo (título = nome do arquivo).
+fn meta_from_name(path: &Path) -> TrackMeta {
+    TrackMeta {
+        path: path.to_string_lossy().to_string(),
+        // mtime -1 nunca bate com o real: na próxima atualização, se o arquivo
+        // já tiver sido baixado, as tags são lidas
+        mtime: -1,
+        title: path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(),
+        artist: None,
+        album: None,
+        duration: 0.0,
+        has_cover: false,
+    }
 }
 
 pub fn write_scan(conn: &mut Connection, folder_id: i64, metas: &[TrackMeta], removed: &[&String]) -> rusqlite::Result<()> {

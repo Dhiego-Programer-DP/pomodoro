@@ -68,9 +68,20 @@ export async function initMusic(appSettings) {
   applyMediaKeys();
 
   // progresso da leitura das pastas
+  // A leitura roda em segundo plano no núcleo; a tela só acompanha.
+  let lastReload = 0;
   await listen('scan-progress', (e) => {
     const { done, total } = e.payload;
-    $('#scan-status').textContent = total > 0 && done < total ? `Lendo músicas… ${done}/${total}` : '';
+    $('#scan-status').textContent = total === 0 && done === 0 ? 'Procurando arquivos…' : done < total ? `Lendo ${done}/${total}` : '';
+    // a biblioteca vai aparecendo enquanto lê (no máximo a cada 1,5 s)
+    if (done > 0 && Date.now() - lastReload > 1500) { lastReload = Date.now(); loadLibrary(); }
+  });
+  await listen('scan-done', async (e) => {
+    const { result, error } = e.payload;
+    $('#scan-status').textContent = '';
+    await loadLibrary();
+    if (error) toast(`Erro ao ler a pasta: ${error}`);
+    else toast(result.total ? `${result.total} músicas encontradas.` : 'Nenhuma música encontrada nessa pasta.');
   });
 
   // Em segundo plano: confere se algo mudou nas pastas desde a última vez
@@ -257,16 +268,13 @@ async function addFolder() {
     toast(`Essa pasta se sobrepõe a "${folderName(clash.path)}", que já está na biblioteca.`);
     return;
   }
-  $('#scan-status').textContent = 'Lendo músicas…';
   try {
-    const r = await invoke('add_music_folder', { path });
-    selectedFolder = r.id;
+    // responde na hora; as músicas chegam pelos eventos scan-progress / scan-done
+    selectedFolder = await invoke('add_music_folder', { path });
+    $('#scan-status').textContent = 'Procurando arquivos…';
     await loadLibrary();
-    toast(r.result.total ? `${r.result.total} músicas encontradas.` : 'Nenhuma música encontrada nessa pasta.');
   } catch (e) {
     toast(String(e));
-  } finally {
-    $('#scan-status').textContent = '';
   }
 }
 

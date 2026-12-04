@@ -24,13 +24,13 @@ pub struct AppState {
 
 // ---------------------------------------------------------------- banco
 
-#[tauri::command]
+#[tauri::command(async)]
 fn db_execute(state: State<AppState>, sql: String, params: Vec<Value>) -> Result<Value, String> {
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     db::execute(&conn, &sql, &params)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn db_select(state: State<AppState>, sql: String, params: Vec<Value>) -> Result<Vec<Value>, String> {
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     db::select(&conn, &sql, &params)
@@ -102,32 +102,50 @@ fn allow_folder(app: &tauri::AppHandle, path: &str) {
     let _ = app.asset_protocol_scope().allow_directory(path, true);
 }
 
-fn run_blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
-    std::thread::spawn(f).join().map_err(|_| "falha interna".to_string())?
+async fn run_blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|_| "falha interna".to_string())?
 }
 
+/// Só uma leitura de pastas por vez (adicionar pasta + atualização da abertura
+/// não disputam o disco nem o banco).
+static SCAN_LOCK: Mutex<()> = Mutex::new(());
+
 #[tauri::command]
-async fn add_music_folder(app: tauri::AppHandle, path: String) -> Result<Value, String> {
-    run_blocking(move || {
-        let id = {
-            let state = app.state::<AppState>();
-            let conn = state.db.lock().map_err(|e| e.to_string())?;
-            conn.execute(
-                "INSERT INTO music_folders(path, added_at) VALUES (?, ?)",
-                rusqlite::params![path, now_ms()],
-            )
-            .map_err(|_| "Essa pasta já está na biblioteca".to_string())?;
-            conn.last_insert_rowid()
-        };
-        allow_folder(&app, &path);
-        let r = music::scan_folder(&app, id, &path)?;
-        Ok(serde_json::json!({ "id": id, "result": r }))
-    })
+async fn add_music_folder(app: tauri::AppHandle, path: String) -> Result<i64, String> {
+    let id = {
+        let state = app.state::<AppState>();
+        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        conn.execute(
+            "INSERT INTO music_folders(path, added_at) VALUES (?, ?)",
+            rusqlite::params![path, now_ms()],
+        )
+        .map_err(|_| "Essa pasta já está na biblioteca".to_string())?;
+        conn.last_insert_rowid()
+    };
+    allow_folder(&app, &path);
+    // A leitura roda em segundo plano: a tela continua livre e vai mostrando
+    // o progresso. No fim chega o evento "scan-done".
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = SCAN_LOCK.lock();
+        let result = music::scan_folder(&handle, id, &path);
+        let _ = handle.emit(
+            "scan-done",
+            match result {
+                Ok(r) => serde_json::json!({ "folderId": id, "result": r }),
+                Err(e) => serde_json::json!({ "folderId": id, "error": e }),
+            },
+        );
+    });
+    Ok(id)
 }
 
 #[tauri::command]
 async fn rescan_folders(app: tauri::AppHandle) -> Result<Value, String> {
     run_blocking(move || {
+        let _guard = SCAN_LOCK.lock();
         let folders: Vec<(i64, String)> = {
             let state = app.state::<AppState>();
             let conn = state.db.lock().map_err(|e| e.to_string())?;
@@ -147,9 +165,10 @@ async fn rescan_folders(app: tauri::AppHandle) -> Result<Value, String> {
         }
         Ok(serde_json::json!({ "updated": updated, "removed": removed }))
     })
+    .await
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn remove_music_folder(state: State<AppState>, id: i64) -> Result<(), String> {
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     conn.execute("DELETE FROM music_folders WHERE id = ?", [id]).map_err(|e| e.to_string())?;
@@ -170,16 +189,17 @@ async fn get_cover(app: tauri::AppHandle, track_id: i64) -> Result<Option<String
             None => Ok(None),
         }
     })
+    .await
     .or(Ok(None)) // capa é enfeite: qualquer falha vira "sem capa"
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn save_queue(state: State<AppState>, name: String, queue: music::QueueState) -> Result<(), String> {
     let mut conn = state.db.lock().map_err(|e| e.to_string())?;
     music::save_queue(&mut conn, &name, &queue).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn load_queue(state: State<AppState>, name: String) -> Result<music::QueueState, String> {
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     music::load_queue(&conn, &name).map_err(|e| e.to_string())
