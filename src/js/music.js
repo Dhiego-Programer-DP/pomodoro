@@ -2,6 +2,7 @@
 import { db, saveSetting } from './db.js';
 import { Player } from './player.js';
 import { VirtualList } from './vlist.js';
+import { MusicLink } from './link.js';
 
 const { invoke, convertFileSrc } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -15,38 +16,53 @@ let selectedFolder = null; // null = todas
 let filtered = [];         // o que a lista da biblioteca mostra agora
 let libList;
 let queueList;
-export let player;
+const players = {};       // { focus: Player, break: Player }
+let viewName = 'focus';   // fila mostrada no painel e alvo das ações da biblioteca
+let activeName = 'focus'; // player que aparece na barra de baixo
+export let link;          // regras timer ↔ música
+
+const viewP = () => players[viewName];
+const activeP = () => players[activeName];
+const QUEUE_LABEL = { focus: 'Foco', break: 'Pausa' };
 
 // =====================================================================
 export async function initMusic(appSettings) {
   settings = appSettings;
 
-  player = new Player({
-    queueName: 'focus',
-    getTrack: (id) => byId.get(id),
-    onChange: renderPlayer,
-    onTime: renderTime,
-    onError: toast,
-  });
-  player.volume = settings.musicVolume;
+  for (const name of ['focus', 'break']) {
+    players[name] = new Player({
+      queueName: name,
+      getTrack: (id) => byId.get(id),
+      onChange: renderPlayer,
+      onTime: () => name === activeName && renderTime(),
+      onError: toast,
+      onPlay: onPlayerStarted,
+    });
+  }
+  link = new MusicLink(players, () => settings.breakMusic);
 
   libList = new VirtualList($('#lib-list'), { rowHeight: 44, renderRow: renderLibRow });
   queueList = new VirtualList($('#queue-list'), {
     rowHeight: 44,
     renderRow: renderQueueRow,
-    onReorder: (from, to) => player.move(from, to),
+    onReorder: (from, to) => viewP().move(from, to),
   });
 
   bindUI();
+  setView('focus');
   await loadLibrary();
-  await player.load();
-  player.setVolume(settings.musicVolume);
+  for (const p of Object.values(players)) {
+    await p.load();
+    p.setVolume(settings.musicVolume);
+  }
 
   // teclas de mídia do teclado (funcionam com o app minimizado)
   await listen('media-key', (e) => {
-    if (e.payload === 'playpause') player.toggle();
-    else if (e.payload === 'next') player.next();
-    else if (e.payload === 'prev') player.prev();
+    const p = activeP();
+    link.manual(p);
+    if (e.payload === 'playpause') p.toggle();
+    else if (e.payload === 'next') p.next();
+    else if (e.payload === 'prev') p.prev();
   });
   applyMediaKeys();
 
@@ -59,10 +75,35 @@ export async function initMusic(appSettings) {
   // Em segundo plano: confere se algo mudou nas pastas desde a última vez
   if (folders.length) {
     invoke('rescan_folders')
-      .then(async (r) => { if (r.updated || r.removed) { await loadLibrary(); player.prune(); } })
+      .then(async (r) => { if (r.updated || r.removed) { await loadLibrary(); pruneAll(); } })
       .catch(() => {})
       .finally(() => { $('#scan-status').textContent = ''; });
   }
+}
+
+// Só uma música por vez: quando uma fila começa a tocar, a outra sai em fade.
+function onPlayerStarted(p) {
+  activeName = p.queueName;
+  for (const other of Object.values(players)) {
+    if (other !== p && other.isPlaying) other.fadeOutAndPause(600);
+  }
+}
+
+function pruneAll() {
+  for (const p of Object.values(players)) p.prune();
+}
+
+function setView(name) {
+  viewName = name;
+  if (!activeP().isPlaying) activeName = name;
+  document.querySelectorAll('.qtab').forEach((b) => b.classList.toggle('active', b.dataset.queue === name));
+  $('#queue-hint').hidden = !(name === 'break' && settings.breakMusic !== 'playlist');
+  queueList.el.scrollTop = 0;
+  renderPlayer();
+}
+
+export function onSettingsChanged() {
+  setView(viewName);
 }
 
 export function applyMediaKeys() {
@@ -129,7 +170,7 @@ function renderFolders() {
         e.stopPropagation();
         await invoke('remove_music_folder', { id });
         await loadLibrary();
-        player.prune();
+        pruneAll();
       });
       li.append(del);
     }
@@ -170,7 +211,7 @@ async function rescan() {
   try {
     const r = await invoke('rescan_folders');
     await loadLibrary();
-    player.prune();
+    pruneAll();
     toast(r.updated || r.removed ? `Biblioteca atualizada (${r.updated} novas/alteradas, ${r.removed} removidas).` : 'Nada mudou nas pastas.');
   } catch (e) {
     toast(String(e));
@@ -182,19 +223,19 @@ async function rescan() {
 function renderLibRow(i) {
   const t = filtered[i];
   const row = document.createElement('div');
-  row.className = 'track' + (player.currentTrack?.id === t.id ? ' playing' : '');
+  row.className = 'track' + (viewP().currentTrack?.id === t.id ? ' playing' : '');
   row.append(trackInfo(t), timeCell(t.duration));
 
   const actions = document.createElement('div');
   actions.className = 'row-actions';
   const next = iconButton('playlist-next', 'Tocar a seguir');
-  next.addEventListener('click', (e) => { e.stopPropagation(); player.playNext([t.id]); toast('Vai tocar a seguir.'); });
+  next.addEventListener('click', (e) => { e.stopPropagation(); viewP().playNext([t.id]); toast(`Vai tocar a seguir na fila do ${QUEUE_LABEL[viewName].toLowerCase()}.`); });
   const add = iconButton('plus', 'Adicionar ao fim da fila');
-  add.addEventListener('click', (e) => { e.stopPropagation(); player.addToQueue([t.id]); toast('Adicionada à fila.'); });
+  add.addEventListener('click', (e) => { e.stopPropagation(); viewP().addToQueue([t.id]); toast(`Adicionada à fila do ${QUEUE_LABEL[viewName].toLowerCase()}.`); });
   actions.append(next, add);
   row.append(actions);
 
-  row.addEventListener('dblclick', () => player.playList(filtered.map((x) => x.id), i));
+  row.addEventListener('dblclick', () => { link.manual(viewP()); viewP().playList(filtered.map((x) => x.id), i); });
   return row;
 }
 
@@ -202,6 +243,7 @@ function renderLibRow(i) {
 // Fila
 // =====================================================================
 function renderQueueRow(i) {
+  const player = viewP();
   const item = player.queue.items[i];
   const t = byId.get(item.trackId);
   const row = document.createElement('div');
@@ -221,7 +263,7 @@ function renderQueueRow(i) {
   del.addEventListener('click', (e) => { e.stopPropagation(); player.removeAt(i); });
 
   row.append(grip, num, trackInfo(t), timeCell(t?.duration), del);
-  row.addEventListener('dblclick', () => player.playAt(i));
+  row.addEventListener('dblclick', () => { link.manual(player); player.playAt(i); });
   return row;
 }
 
@@ -230,7 +272,11 @@ function renderQueueRow(i) {
 // =====================================================================
 let lastCoverFor = null;
 function renderPlayer() {
+  if (!queueList) return;
+  const player = activeP();
   const t = player.currentTrack;
+  $('#pb-queue').textContent = QUEUE_LABEL[activeName];
+  $('#pb-queue').dataset.queue = activeName;
   $('#pb-title').textContent = t ? t.title : 'Nada tocando';
   $('#pb-artist').textContent = t ? (t.artist ?? folderName(t.path.replace(/[\\/][^\\/]*$/, ''))) : 'Escolha músicas na aba Música';
   $('#pb-play').replaceChildren(icon(player.isPlaying ? 'pause' : 'play'));
@@ -252,8 +298,9 @@ function renderPlayer() {
     }
   }
 
-  const n = player.queue.length;
-  const total = player.queue.items.reduce((s, e) => s + (byId.get(e.trackId)?.duration || 0), 0);
+  const vq = viewP().queue;
+  const n = vq.length;
+  const total = vq.items.reduce((s, e) => s + (byId.get(e.trackId)?.duration || 0), 0);
   $('#queue-count').textContent = n ? `${n} música${n === 1 ? '' : 's'} · ${fmtLong(total)}` : 'Fila vazia';
   $('#queue-empty').hidden = n > 0;
   $('#queue-list').hidden = n === 0;
@@ -264,6 +311,7 @@ function renderPlayer() {
 
 let seeking = false;
 function renderTime() {
+  const player = activeP();
   const d = player.duration;
   $('#pb-cur').textContent = fmt(player.position);
   $('#pb-dur').textContent = fmt(d);
@@ -279,21 +327,28 @@ function bindUI() {
   $('#lib-empty-add').addEventListener('click', addFolder);
   $('#btn-rescan').addEventListener('click', rescan);
   $('#lib-search').addEventListener('input', applyFilter);
-  $('#btn-play-all').addEventListener('click', () => filtered.length && player.playList(filtered.map((t) => t.id), 0));
+  $('#btn-play-all').addEventListener('click', () => {
+    if (!filtered.length) return;
+    link.manual(viewP());
+    viewP().playList(filtered.map((t) => t.id), 0);
+  });
   $('#btn-queue-all').addEventListener('click', () => {
     if (!filtered.length) return;
-    player.addToQueue(filtered.map((t) => t.id));
-    toast(`${filtered.length} músicas adicionadas à fila.`);
+    viewP().addToQueue(filtered.map((t) => t.id));
+    toast(`${filtered.length} músicas adicionadas à fila do ${QUEUE_LABEL[viewName].toLowerCase()}.`);
   });
-  $('#btn-queue-clear').addEventListener('click', () => player.clear());
-  $('#btn-queue-locate').addEventListener('click', () => player.queue.index >= 0 && queueList.scrollToIndex(player.queue.index));
+  $('#btn-queue-clear').addEventListener('click', () => viewP().clear());
+  $('#btn-queue-locate').addEventListener('click', () => viewP().queue.index >= 0 && queueList.scrollToIndex(viewP().queue.index));
+  document.querySelectorAll('.qtab').forEach((b) => b.addEventListener('click', () => setView(b.dataset.queue)));
 
-  $('#pb-play').addEventListener('click', () => player.toggle());
-  $('#pb-next').addEventListener('click', () => player.next());
-  $('#pb-prev').addEventListener('click', () => player.prev());
-  $('#pb-shuffle').addEventListener('click', () => player.toggleShuffle());
-  $('#pb-repeat').addEventListener('click', () => player.cycleRepeat());
-  $('#pb-mute').addEventListener('click', () => player.toggleMute());
+  // Tudo que você aperta na barra é "manual": a automação não desfaz.
+  const act = (fn) => () => { const p = activeP(); link.manual(p); fn(p); };
+  $('#pb-play').addEventListener('click', act((p) => p.toggle()));
+  $('#pb-next').addEventListener('click', act((p) => p.next()));
+  $('#pb-prev').addEventListener('click', act((p) => p.prev()));
+  $('#pb-shuffle').addEventListener('click', act((p) => p.toggleShuffle()));
+  $('#pb-repeat').addEventListener('click', act((p) => p.cycleRepeat()));
+  $('#pb-mute').addEventListener('click', () => { const m = !activeP().muted; for (const p of Object.values(players)) { p.muted = m; p._applyVolume(); } });
 
   const seek = $('#pb-seek');
   seek.addEventListener('input', () => {
@@ -301,11 +356,12 @@ function bindUI() {
     $('#pb-cur').textContent = fmt(Number(seek.value));
     seek.style.setProperty('--pct', `${(seek.value / (seek.max || 1)) * 100}%`);
   });
-  seek.addEventListener('change', () => { player.seek(Number(seek.value)); seeking = false; });
+  seek.addEventListener('change', () => { activeP().seek(Number(seek.value)); seeking = false; });
 
+  // volume único para as duas filas
   const vol = $('#pb-volume');
-  vol.addEventListener('input', () => player.setVolume(Number(vol.value)));
-  vol.addEventListener('change', () => { settings.musicVolume = player.volume; saveSetting('musicVolume', player.volume); });
+  vol.addEventListener('input', () => { for (const p of Object.values(players)) p.setVolume(Number(vol.value)); });
+  vol.addEventListener('change', () => { settings.musicVolume = Number(vol.value); saveSetting('musicVolume', settings.musicVolume); });
 }
 
 // =====================================================================

@@ -198,3 +198,14 @@ input[type="range"] { accent-color: var(--mode); }
 #pb-seek { flex: 1; }
 
 .toast { position: fixed; bottom: 78px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--surface); padding: 8px 14px; border-radius: var(--radius); font-size: 13px; z-index: 10; max-width: 80vw; }
+
+.qtabs { display: flex; gap: 4px; flex: 1; }
+.qtab { padding: 5px 10px; border-radius: var(--radius); border: 1px solid var(--border); background: none; color: var(--text-2); cursor: pointer; font-size: 13px; white-space: nowrap; }
+.qtab:hover { background: var(--hover); }
+.qtab.active { background: var(--mode-soft); color: var(--text); border-color: transparent; font-weight: 600; }
+.hint-box { margin: 0 2px 8px; padding: 8px 10px; border-radius: var(--radius); background: var(--hover); font-size: 12px; color: var(--text-2); }
+.pb-sub { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pb-badge { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: rgba(226, 75, 74, 0.14); color: #e24b4a; flex-shrink: 0; }
+.pb-badge[data-queue="break"] { background: rgba(29, 158, 117, 0.14); color: #1d9e75; }
+.select-row { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px; }
+.select-row select { flex: 1; }

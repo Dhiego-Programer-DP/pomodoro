@@ -12,8 +12,13 @@ export class Player {
    * @param {()=>void} o.onTime    posição da música mudou
    * @param {(msg:string)=>void} o.onError
    */
-  constructor({ queueName = 'focus', getTrack, onChange, onTime, onError }) {
+  constructor({ queueName = 'focus', getTrack, onChange, onTime, onError, onPlay = () => {} }) {
     this.queueName = queueName;
+    this.onPlay = onPlay;
+    this.fadeLevel = 1;   // multiplicador do fade (0..1)
+    this.duckLevel = 1;   // multiplicador do "abaixar para o alarme"
+    this.autoPaused = false; // true = quem pausou foi o timer (não você)
+    this._fade = null;
     this.getTrack = getTrack;
     this.onChange = onChange;
     this.onTime = onTime;
@@ -31,7 +36,7 @@ export class Player {
     this.audio.addEventListener('timeupdate', () => this.onTime());
     this.audio.addEventListener('durationchange', () => this.onTime());
     this.audio.addEventListener('playing', () => { this.errorsInARow = 0; });
-    this.audio.addEventListener('play', () => this.onChange());
+    this.audio.addEventListener('play', () => { this.onPlay(this); this.onChange(); });
     this.audio.addEventListener('pause', () => { this.onChange(); this.save(); });
     this.audio.addEventListener('error', () => this._onAudioError());
 
@@ -83,6 +88,7 @@ export class Player {
 
   play() {
     if (!this.queue.current()) return;
+    this._cancelFade();
     if (this.loadedUid !== this.queue.current().uid) this._loadCurrent(true);
     else this.audio.play().catch(() => {});
   }
@@ -110,11 +116,76 @@ export class Player {
     this._applyVolume();
   }
   toggleMute() { this.muted = !this.muted; this._applyVolume(); }
-  _applyVolume() {
+  _applyVolume(notify = true) {
     // curva quadrática: o ouvido percebe volume de forma logarítmica,
     // então o meio da barra soa como "metade" de verdade
-    this.audio.volume = this.muted ? 0 : this.volume * this.volume;
-    this.onChange();
+    const v = this.muted ? 0 : this.volume * this.volume * this.fadeLevel * this.duckLevel;
+    this.audio.volume = Math.min(1, Math.max(0, v));
+    if (notify) this.onChange();
+  }
+
+  // ------------------------------------------------------------ fade
+
+  /** Baixa o volume aos poucos e pausa. A posição fica guardada. */
+  fadeOutAndPause(ms = 2000) {
+    if (!this.isPlaying) return Promise.resolve();
+    return this._fadeTo(0, ms).then((done) => {
+      if (!done) return; // cancelado: alguém deu play no meio
+      this.audio.pause();
+      this.fadeLevel = 1;
+      this._applyVolume(false);
+    });
+  }
+
+  /** Volta a tocar do ponto onde parou, subindo o volume aos poucos. */
+  fadeInPlay(ms = 1500) {
+    if (!this.queue.current()) return;
+    if (!this.isPlaying) {
+      this.fadeLevel = 0;
+      this._applyVolume(false);
+      if (this.loadedUid !== this.queue.current().uid) this._loadCurrent(true);
+      else this.audio.play().catch(() => {});
+    }
+    this._fadeTo(1, ms);
+  }
+
+  /** Abaixa a música enquanto o alarme toca (para não brigar com ele). */
+  duck(on) {
+    this.duckLevel = on ? 0.25 : 1;
+    this._applyVolume(false);
+  }
+
+  // O fade é calculado pelo relógio (não por "passos"): se o Windows atrasar
+  // um tique, o próximo já compensa e o tempo total continua certo.
+  _fadeTo(target, ms) {
+    this._cancelFade(false);
+    const from = this.fadeLevel;
+    const start = performance.now();
+    return new Promise((resolve) => {
+      const f = { resolve };
+      f.timer = setInterval(() => {
+        const t = Math.min(1, (performance.now() - start) / ms);
+        this.fadeLevel = from + (target - from) * t;
+        this._applyVolume(false);
+        if (t >= 1) {
+          clearInterval(f.timer);
+          this._fade = null;
+          resolve(true);
+        }
+      }, 40);
+      this._fade = f;
+    });
+  }
+
+  _cancelFade(resetLevel = true) {
+    if (!this._fade) return;
+    clearInterval(this._fade.timer);
+    this._fade.resolve(false);
+    this._fade = null;
+    if (resetLevel) {
+      this.fadeLevel = 1;
+      this._applyVolume(false);
+    }
   }
 
   // ------------------------------------------------------------ fila

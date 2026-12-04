@@ -3,7 +3,7 @@ import { TimerEngine, MODE_LABEL } from './engine.js';
 import { loadSettings, saveSetting, recordSession, todayStats } from './db.js';
 import * as sounds from './sounds.js';
 import * as tasks from './tasks.js';
-import { initMusic, applyMediaKeys } from './music.js';
+import { initMusic, applyMediaKeys, link, onSettingsChanged } from './music.js';
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -60,10 +60,27 @@ function scheduleIfRunning() {
   sounds.setTick(settings.tickEnabled && engine.status === 'running' && engine.mode === 'focus', settings.tickVolume);
 }
 
+// ---- ponte com a música (fase 3) ----
+const ALARM_GAP_MS = 2500; // deixa o alarme tocar antes da playlist da pausa
+
+function musicOnStart(wasIdle, delayMs = 0) {
+  if (!link) return;
+  if (engine.mode === 'focus') link.focusStart();
+  else if (wasIdle) link.breakStart(delayMs);
+}
+
+function musicOnLeave(prevMode, prevStatus) {
+  if (!link || prevStatus === 'idle') return;
+  if (prevMode === 'focus') link.focusEnd();
+  else link.breakEnd();
+}
+
 function toggle() {
   sounds.stopAlarm();
   hideAlarmBanner();
+  const wasIdle = engine.status === 'idle';
   engine.toggle();
+  if (engine.status === 'running') musicOnStart(wasIdle);
   scheduleIfRunning();
   render();
 }
@@ -79,7 +96,10 @@ async function reset() {
 async function skip() {
   sounds.stopAlarm();
   hideAlarmBanner();
-  await saveSession(engine.skip());
+  const prev = [engine.mode, engine.status];
+  const session = engine.skip();
+  musicOnLeave(...prev);
+  await saveSession(session);
   scheduleIfRunning();
   render();
 }
@@ -88,7 +108,10 @@ async function setMode(mode) {
   if (mode === engine.mode && engine.status === 'idle') return;
   sounds.stopAlarm();
   hideAlarmBanner();
-  await saveSession(engine.setMode(mode));
+  const prev = [engine.mode, engine.status];
+  const session = engine.setMode(mode);
+  if (prev[0] !== mode) musicOnLeave(...prev);
+  await saveSession(session);
   scheduleIfRunning();
   render();
 }
@@ -103,6 +126,12 @@ async function onCycleEnd() {
     const { session, finished, next } = result;
 
     const wasFocus = finished === 'focus';
+    // música primeiro sai em fade, depois o alarme fica sozinho
+    if (link) {
+      if (wasFocus) link.focusEnd();
+      else link.breakEnd();
+      if (settings.breakMusic === 'continue') link.duckFor(3500);
+    }
     sounds.playAlarm(wasFocus ? settings.alarmFocusSound : settings.alarmBreakSound, settings.alarmVolume, settings.alarmRepeat);
 
     const title = wasFocus ? 'Foco concluído!' : 'Pausa encerrada';
@@ -117,7 +146,10 @@ async function onCycleEnd() {
     }
 
     const auto = next === 'focus' ? settings.autoStartFocus : settings.autoStartBreaks;
-    if (auto) engine.start();
+    if (auto) {
+      engine.start();
+      musicOnStart(true, ALARM_GAP_MS);
+    }
     scheduleIfRunning();
     render();
   } finally {
@@ -375,6 +407,7 @@ function bindSettingsUI() {
       if (key === 'notifications' && value) ensureNotificationPermission();
       if (key.startsWith('tick')) scheduleIfRunning();
       if (key === 'mediaKeys') applyMediaKeys();
+      if (key === 'breakMusic') onSettingsChanged();
       render();
     });
   });

@@ -125,11 +125,15 @@
 
     <section class="card queue">
       <div class="card-head">
-        <h2>Fila de reprodução</h2>
+        <div class="qtabs" role="tablist" aria-label="Qual fila">
+          <button class="qtab active" data-queue="focus">Fila do foco</button>
+          <button class="qtab" data-queue="break">Fila da pausa</button>
+        </div>
         <button id="btn-queue-locate" class="btn icon" title="Ir para a música atual" aria-label="Ir para a música atual"><svg><use href="#i-target"/></svg></button>
         <button id="btn-queue-clear" class="btn icon" title="Limpar fila" aria-label="Limpar fila"><svg><use href="#i-trash"/></svg></button>
       </div>
       <p id="queue-count" class="muted small list-meta"></p>
+      <p id="queue-hint" class="hint-box" hidden>Esta fila só toca sozinha se "Na pausa" estiver em "Tocar a fila da pausa" (Configurações).</p>
       <div id="queue-list" class="list"></div>
       <p id="queue-empty" class="empty">A fila está vazia. Toque uma pasta ou adicione músicas.</p>
       <p class="muted small list-meta">Arraste pelos pontinhos para mudar a ordem.</p>
@@ -174,6 +178,18 @@
     </section>
 
     <section class="card">
+      <h2>Música e timer</h2>
+      <label class="select-row">Na pausa
+        <select data-setting="breakMusic">
+          <option value="silence">Silêncio (a música para e volta no próximo foco)</option>
+          <option value="playlist">Tocar a fila da pausa</option>
+          <option value="continue">Continuar a mesma música (o timer não mexe)</option>
+        </select>
+      </label>
+      <p class="muted small">No fim do foco, a música baixa o volume aos poucos e pausa, guardando o segundo exato. Quando você inicia o próximo foco, ela volta dali. Se você der play ou pausar a música por conta própria, o timer respeita a sua escolha. A fila da pausa é montada na aba Música.</p>
+    </section>
+
+    <section class="card">
       <h2>Música</h2>
       <label class="check"><input type="checkbox" data-setting="mediaKeys" /> Usar as teclas de mídia do teclado (tocar/pausar, próxima, anterior)</label>
       <p class="muted small">Funcionam com o app minimizado. Enquanto ligadas, outros players não recebem essas teclas.</p>
@@ -192,7 +208,7 @@
   <footer class="playerbar">
     <div class="pb-track">
       <div class="pb-cover"><svg><use href="#i-music"/></svg><img id="pb-cover" alt="" hidden /></div>
-      <div class="pb-text"><span id="pb-title">Nada tocando</span><span id="pb-artist" class="muted small"></span></div>
+      <div class="pb-text"><span id="pb-title">Nada tocando</span><span class="pb-sub"><span id="pb-queue" class="pb-badge">Foco</span><span id="pb-artist" class="muted small"></span></span></div>
     </div>
     <div class="pb-center">
       <div class="pb-controls">

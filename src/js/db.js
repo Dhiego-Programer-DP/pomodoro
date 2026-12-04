@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS = {
   activeTaskId: null,
   musicVolume: 0.7,
   mediaKeys: true,
+  breakMusic: 'silence', // silence | playlist | continue
 };
 
 export async function loadSettings() {

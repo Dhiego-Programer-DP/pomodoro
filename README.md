@@ -11,7 +11,7 @@ Pomodoro para Windows, leve (Tauri) e 100% offline. Criado por Dhiego.
 - Estatísticas do dia
 - Atalhos: Espaço (iniciar/pausar), R (reiniciar), S (pular)
 
-## Fase 2 (atual)
+## Fase 2
 - Biblioteca: adicione pastas; o app lê subpastas, título, artista, álbum, duração e capa
 - Leitura incremental: só relê arquivos novos ou alterados (abre rápido com milhares de músicas)
 - Fila visível e editável: arrastar para reordenar, tocar a seguir, adicionar ao fim, remover
@@ -20,8 +20,16 @@ Pomodoro para Windows, leve (Tauri) e 100% offline. Criado por Dhiego.
 - Barra de tempo, volume com curva natural, mudo, teclas de mídia do teclado
 - A fila e a posição da música são salvas: ao reabrir, continua de onde parou
 
+## Fase 3 (atual) — música ligada ao timer
+- Fim do foco: a música baixa o volume aos poucos (2 s) e pausa, guardando o segundo exato
+- Início do próximo foco: volta dali, subindo o volume aos poucos
+- "Na pausa": silêncio, tocar a fila da pausa ou continuar a mesma música
+- Duas filas independentes (foco e pausa), cada uma lembrando a música e a posição
+- Só uma toca por vez; o alarme não briga com a música
+- Ação manual vence a automação: se você pausar ou der play, o timer respeita
+
 ## Próximas fases
-3. Integração música ↔ timer · 4. Janela mini · 5. Relatórios · 6. Ajustes finais
+4. Integração música ↔ timer · 4. Janela mini · 5. Relatórios · 6. Ajustes finais
 
 ## Como compilar
 O GitHub Actions compila sozinho a cada push na branch `main`
@@ -37,7 +45,8 @@ src/                 interface (HTML/CSS/JS, sem dependências externas)
   js/sounds.js       alarmes e tique-taque
   js/tasks.js        tarefas
   js/queue.js        lógica da fila (pura)
-  js/player.js       liga a fila ao áudio
+  js/player.js       liga a fila ao áudio (com fade)
+  js/link.js         regras timer ↔ música (puras)
   js/vlist.js        lista virtualizada com arrastar
   js/music.js        tela de música e barra do player
   js/main.js         liga tudo à tela
